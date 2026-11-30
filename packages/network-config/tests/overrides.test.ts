@@ -16,6 +16,7 @@ import {
   overrideReleaseKey,
   loadNetwork,
   networkBinaries,
+  networkRuntimes,
   type OverrideSet,
 } from '../src/index.js';
 
@@ -105,6 +106,29 @@ describe('applyOverrides', () => {
       const onSdk = ['polkadot', 'polkadot-omni-node', 'eth-rpc', 'chain-spec-builder'].includes(b.name);
       if (onSdk) assert.equal(`${b.repo}@${b.tag}`, STABLE, `${b.name} was not moved`);
     }
+  });
+
+  it('pins the web3-storage runtime and provider separately, because web3-storage releases them under separate tags', () => {
+    const runtimeRelease = 'paritytech/web3-storage@v0.5.3-paseo';
+    const providerRelease = 'paritytech/web3-storage@v0.5.2-provider';
+    const resolve = (net: typeof base) => {
+      const runtime = networkRuntimes(net).find((r) => r.chain === 'web3-storage')!;
+      const provider = networkBinaries(net).find((b) => b.name === 'storage-provider-node')!;
+      return { runtime: `${runtime.repo}@${runtime.tag}`, provider: `${provider.repo}@${provider.tag}` };
+    };
+    const providerBefore = resolve(base).provider;
+
+    const runtimeOnly = applyOverrides(
+      base,
+      set({ releases: [parseOverride(`web3-storage=${runtimeRelease}`, '--release')] })
+    );
+    assert.deepEqual(resolve(runtimeOnly), { runtime: runtimeRelease, provider: providerBefore });
+
+    const both = applyOverrides(
+      runtimeOnly,
+      set({ releases: [parseOverride(`web3-storage-provider=${providerRelease}`, '--release')] })
+    );
+    assert.deepEqual(resolve(both), { runtime: runtimeRelease, provider: providerRelease });
   });
 
   it('does not mutate the descriptor it was given', () => {

@@ -34,6 +34,10 @@
     "web3-storage": {
       "repo": "paritytech/web3-storage",
       "tag": "v0.5.1-paseo"
+    },
+    "web3-storage-provider": {
+      "repo": "paritytech/web3-storage",
+      "tag": "v0.5.1-paseo"
     }
   },
   "genesisConfig": {
@@ -176,7 +180,7 @@
     "storage-provider-node": {
       "binary": {
         "name": "storage-provider-node",
-        "release": "web3-storage",
+        "release": "web3-storage-provider",
         "archive": "storage-provider-node-{tag}-{triple}.tar.gz"
       }
     }
