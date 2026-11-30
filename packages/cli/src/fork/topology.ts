@@ -7,7 +7,7 @@
 // one or its descriptor's cores need more validators than `relay.validators`.
 
 import { MAX_VALIDATORS, type ForkTopology, type NetworkDef } from '@parity/ppn-network-config';
-import { planCores, replacesCoreLayout } from './shared-relay.js';
+import { planCores } from './shared-relay.js';
 
 function parseCounts(flag: string, specs: string[] | undefined, net: NetworkDef): Record<string, number> {
   const counts: Record<string, number> = {};
@@ -30,11 +30,13 @@ function parseCounts(flag: string, specs: string[] | undefined, net: NetworkDef)
 
 /**
  * The topology of a bite, or undefined when it was asked for nothing and the descriptor's
- * validators staff every core it lays out.
+ * validators staff every core of its layout.
  *
- * The validator count is not asked for: every core a bite lays out needs a validator group of its
- * own or nothing backs the blocks on it, so it is the descriptor's count or the number of those
- * cores, whichever is larger. That is capped where the relay ports run out (MAX_VALIDATORS).
+ * The validator count is not asked for: every core needs a validator group of its own or nothing
+ * backs the blocks on it, whether the bite lays the cores out anew or keeps production's layout,
+ * which previewnet's own relay has from the same descriptor. So it is the descriptor's count or
+ * the number of those cores, whichever is larger, capped where the relay ports run out
+ * (MAX_VALIDATORS).
  */
 export function resolveTopology(
   opts: { cores?: string[]; collators?: string[] },
@@ -42,7 +44,7 @@ export function resolveTopology(
 ): ForkTopology | undefined {
   const cores = parseCounts('--cores', opts.cores, net);
   const collators = parseCounts('--collators', opts.collators, net);
-  const totalCores = replacesCoreLayout(net.bite.sharedRelay === true, cores) ? planCores(net.parachains, cores).length : 0;
+  const totalCores = planCores(net.parachains, cores).length;
   const validators = Math.max(net.relay.validators, totalCores);
   if (validators > MAX_VALIDATORS) {
     throw new Error(

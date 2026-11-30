@@ -59,7 +59,7 @@ export function coresFor(para: PlannedPara, cores: Record<string, number> = {}):
 /**
  * Whether a bite lays the relay's cores out anew. A shared relay's layout is wrong for us, and a
  * bite with `--cores` lays out cores production does not have; otherwise production's own layout
- * is kept, with the validators it already staffs.
+ * stays.
  */
 export function replacesCoreLayout(sharedRelay: boolean, cores: Record<string, number> = {}): boolean {
   return sharedRelay || Object.keys(cores).length > 0;
