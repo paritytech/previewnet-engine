@@ -22,6 +22,7 @@ import { PORTS, RELAY_BASE_PORT, repoRoot,
   workspaceRoot} from '@parity/ppn-network-config';
 import { writeManifest, headEnvLines } from '../fork/manifest.js';
 import { relayOverrides, paraOverrides } from '../fork/overrides.js';
+import { resolveTopology } from '../fork/topology.js';
 import { generateForkToml, type ForkManifest, type ForkTopology } from '@parity/ppn-network-config';
 import { scanProducts } from '../fork/products.js';
 import {
@@ -75,7 +76,8 @@ export async function run(args: string[]): Promise<void> {
       const seeded: Record<string, { codeHash: string; checkVersion: boolean }> =
         JSON.parse(flagValue('--upgrades') ?? '{}');
       // What `ppn bite --cores/--collators` settled on (fork/topology.ts); absent = defaults.
-      const topology: ForkTopology | undefined = JSON.parse(flagValue('--topology') ?? 'null') ?? undefined;
+      const topology: ForkTopology | undefined =
+        JSON.parse(flagValue('--topology') ?? 'null') ?? resolveTopology({}, NETWORK);
       fs.mkdirSync(outDir, { recursive: true });
       const relay = CHAINS.find((c) => c.key === 'relay')!;
       // A shared relay carries parachains this network does not run, and its inherited core

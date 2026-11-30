@@ -91,9 +91,9 @@ instead of driving doppelganger itself ([#120](https://github.com/paritytech/zom
 
 The fork resumes at the bite block and diverges from there — it is a real fork, not a mirror. It
 runs one collator per parachain, on PPN's normal ports. A previewnet fork keeps the core layout it
-bit, with the descriptor's six validators; a fork of a shared relay lays the parachains out on the
-descriptor's `cores` (Asset Hub and People three each) — unless the bite was asked for a different
-layout, below.
+bit, with one validator per core of it (eight); a fork of a shared relay lays the parachains out on
+the descriptor's `cores` (Asset Hub and People three each) — unless the bite was asked for a
+different layout, below.
 
 ### Cores and collators
 
@@ -110,13 +110,14 @@ refuses a bundle bitten with other `--cores`/`--collators` than it was asked for
 re-bite.
 The bundle's `manifest.json` carries the layout under `topology`, and the fork TOML follows it.
 
-The relay grows to one validator per core it lays out, because a core with no validator group
-backs nothing: paseo-next-v2 is 3 + 3 + 1 = 7 cores, so 7 validators, and previewnet with
-`--cores people=3` is 8. Past the well-known six they are the keyring's `one` and `two`, then
-`Validator-9`, `Validator-10`, with keys derived from those names the same way zombienet does it;
-the cap is 10, where the relay RPC ports (`10000 + i`) would run into
-People's. Extra collators are `Collator-<paraId>-2` … and restore the same snapshot as the first;
-only the first holds the documented ports.
+The relay grows to one validator per core, because a core with no validator group backs nothing:
+paseo-next-v2 is 3 + 3 + 1 = 7 cores, so 7 validators, and previewnet is 3 + 3 + 1 + 1 = 8,
+whether the bite keeps production's layout or lays it out with `--cores`. A bite that keeps a
+layout with more cores than it has validators fails. Past the well-known six they are the
+keyring's `one` and `two`, then `Validator-9`, `Validator-10`, with keys derived from those names
+the same way zombienet does it; the cap is 10, where the relay RPC ports (`10000 + i`) would run
+into People's. Extra collators are `Collator-<paraId>-2` … and restore the same snapshot as the
+first; only the first holds the documented ports.
 
 What the parachain does with its cores is the runtime's business: People authors at 2 seconds on
 three cores only if its runtime is built for that velocity. The bite provides the cores.

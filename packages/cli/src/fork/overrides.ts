@@ -197,21 +197,7 @@ function patchNumCores(
   liveHex: string,
   numCores: number
 ): { value: string; before: number } {
-  const entry = index.byKey.get(keyOf('Configuration', 'ActiveConfig'));
-  if (!entry?.plain) throw new Error('Configuration::ActiveConfig is not a plain value here');
-  const type = index.reg.createLookupType(entry.plain);
-
-  const decoded = index.reg.createType(type, liveHex) as any;
-  const fields = Object.fromEntries([...decoded.entries()]);
-  const params = fields.schedulerParams;
-  if (!params?.entries) {
-    throw new Error('HostConfiguration has no schedulerParams — this relay runtime is not what the bite expects');
-  }
-  const paramFields = Object.fromEntries([...params.entries()]);
-  const before = Number(paramFields.numCores?.toString());
-  if (!Number.isFinite(before)) {
-    throw new Error('schedulerParams has no numCores — this relay runtime is not what the bite expects');
-  }
+  const { type, fields, params, paramFields, numCores: before } = decodeActiveConfig(index, liveHex);
 
   const patchedParams = new (params.constructor as any)(index.reg, {
     ...paramFields,
@@ -234,6 +220,26 @@ function patchNumCores(
     throw new Error(`num_cores read back as ${readBack}, not ${numCores}`);
   }
   return { value, before };
+}
+
+/** `Configuration::ActiveConfig` decoded, with its `scheduler_params.num_cores`. */
+function decodeActiveConfig(index: StorageIndex, liveHex: string) {
+  const entry = index.byKey.get(keyOf('Configuration', 'ActiveConfig'));
+  if (!entry?.plain) throw new Error('Configuration::ActiveConfig is not a plain value here');
+  const type = index.reg.createLookupType(entry.plain);
+
+  const decoded = index.reg.createType(type, liveHex) as any;
+  const fields = Object.fromEntries([...decoded.entries()]);
+  const params = fields.schedulerParams;
+  if (!params?.entries) {
+    throw new Error('HostConfiguration has no schedulerParams — this relay runtime is not what the bite expects');
+  }
+  const paramFields = Object.fromEntries([...params.entries()]);
+  const numCores = Number(paramFields.numCores?.toString());
+  if (!Number.isFinite(numCores)) {
+    throw new Error('schedulerParams has no numCores — this relay runtime is not what the bite expects');
+  }
+  return { type, fields, params, paramFields, numCores };
 }
 
 /** What a relay bite is asked to lay out — see relayOverrides(). */
@@ -261,12 +267,7 @@ async function coreLayoutCandidates(
     throw new Error(`${plan.length} cores need at least ${plan.length} validators, and the bite has ${validators}`);
   }
 
-  // Read production's own HostConfiguration and change exactly one field in it.
-  const liveConfig = await rpc<`0x${string}` | null>(relayUrl, 'state_getStorage', [
-    '0x' + keyOf('Configuration', 'ActiveConfig'),
-  ]);
-  if (!liveConfig) throw new Error('the relay has no Configuration::ActiveConfig to patch');
-  const config = patchNumCores(index, liveConfig, plan.length);
+  const config = patchNumCores(index, await liveActiveConfig(relayUrl), plan.length);
 
   console.log(
     `  cores: ${paras.map((p) => `${p.key}=${coresFor(p, cores)}`).join(', ')} on cores 0-${plan.length - 1}, ` +
@@ -283,6 +284,28 @@ async function coreLayoutCandidates(
     ),
     [keyOf('Configuration', 'ActiveConfig')]: config.value,
   };
+}
+
+/** Production's own `Configuration::ActiveConfig`, as raw SCALE. */
+async function liveActiveConfig(relayUrl: string): Promise<string> {
+  const value = await rpc<`0x${string}` | null>(relayUrl, 'state_getStorage', [
+    '0x' + keyOf('Configuration', 'ActiveConfig'),
+  ]);
+  if (!value) throw new Error('the relay has no Configuration::ActiveConfig');
+  return value;
+}
+
+/**
+ * Fails when the relay has more cores than the bite has validators: a core without a validator
+ * group backs nothing, so a parachain on it stalls whenever the rotation puts it there.
+ */
+function assertCoresStaffed(index: StorageIndex, liveConfig: string, validators: number): void {
+  const { numCores } = decodeActiveConfig(index, liveConfig);
+  if (numCores > validators) {
+    throw new Error(
+      `the relay has ${numCores} cores and the bite ${validators} validators; a fork runs one validator per core`
+    );
+  }
 }
 
 /**
@@ -390,6 +413,7 @@ export async function relayOverrides(
   // Order matters: these values replace the ones relayCandidates() sets (ValidatorGroups above
   // all), so they come second.
   const relaid = replacesCoreLayout(layout.sharedRelay, layout.cores);
+  if (!relaid) assertCoresStaffed(index, await liveActiveConfig(relayUrl), layout.validators);
   const candidates = {
     ...relayCandidates(validators),
     ...(relaid ? await coreLayoutCandidates(index, relayUrl, layout) : {}),

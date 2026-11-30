@@ -7,11 +7,20 @@ import { loadNetwork } from '@parity/ppn-network-config';
 import { resolveTopology, sameTopology, topologyFlags } from '../src/fork/topology.js';
 
 const previewnet = loadNetwork('previewnet');
+// Asset Hub on 3 cores, inside the descriptor's six validators.
+const kusama = loadNetwork('kusama');
 
 describe('resolveTopology', () => {
-  it('is nothing when nothing was asked for', () => {
-    assert.equal(resolveTopology({}, previewnet), undefined);
-    assert.equal(resolveTopology({ cores: [], collators: [] }, previewnet), undefined);
+  it('is undefined for a default bite whose validators staff every core', () => {
+    assert.equal(resolveTopology({}, kusama), undefined);
+    assert.equal(resolveTopology({ cores: [], collators: [] }, kusama), undefined);
+  });
+
+  // previewnet's own relay keeps production's layout, which genesis lays out from the same
+  // descriptor: 8 cores. With the descriptor's six validators two cores have no group at any
+  // time, and whichever parachain the rotation leaves on them stops.
+  it("grows previewnet's default bite to one validator per core", () => {
+    assert.deepEqual(resolveTopology({}, previewnet), { validators: 8, cores: {}, collators: {} });
   });
 
   // previewnet: Asset Hub 3 + People 3 + Bulletin 1 + Web3 Storage 1 = 8 cores, and every
@@ -25,7 +34,7 @@ describe('resolveTopology', () => {
   });
 
   it('keeps the descriptor validators when the cores fit inside them', () => {
-    assert.equal(resolveTopology({ collators: ['people=5'] }, previewnet)?.validators, previewnet.relay.validators);
+    assert.equal(resolveTopology({ collators: ['asset-hub=5'] }, kusama)?.validators, kusama.relay.validators);
   });
 
   // paseo-next-v2's relay is shared, so a bite lays its chains out on their declared cores:
