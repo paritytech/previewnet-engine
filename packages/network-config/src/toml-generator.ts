@@ -626,12 +626,19 @@ command = "{{SCRIPTS}}/grant-invites.sh"
 `
 )}${section(
   has('people') && serviceEnabled('dub'),
-  dubCustomProcesses({
-    postgres: requiredPort('DUB_POSTGRES_PORT'),
-    people: PORTS.people,
-    assetHub: PORTS['asset-hub'],
-    gateway: requiredPort('DUB_PORT'),
-  }, undefined, undefined, serviceEnabled('turn'), genesisNet().turnProofProducts)
+  dubCustomProcesses(
+    {
+      postgres: requiredPort('DUB_POSTGRES_PORT'),
+      people: PORTS.people,
+      assetHub: PORTS['asset-hub'],
+      gateway: requiredPort('DUB_PORT'),
+    },
+    undefined,
+    undefined,
+    genesisNet().dubBuild,
+    serviceEnabled('turn'),
+    genesisNet().turnProofProducts
+  )
 )}
 ${section(serviceEnabled('patch-bootnodes'), `
 [[custom_processes]]
