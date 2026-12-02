@@ -35,7 +35,9 @@ What is where:
 Not done by apply, ever: the bite. That is a deliberate `make bite NETWORK=polkadot` (plus
 `UPGRADES=...` for a runtime under test; see `docs/POLKADOT-FORK.md`), followed by `apply.sh` or
 `systemctl start ppn-polkadot`. A bite starts from the live chain again, so the account data store
-in `STACK_CONTRACTS` has to be deployed again and its new address put there.
+in `STACK_CONTRACTS` has to be deployed again. Its CREATE3 address does not change: in
+`paritytech/polkadot-mobile-datastore-contract-community`, run `npm ci && npm run build`,
+then `NETWORK=polkadot-test DEPLOYER_SURI=//Alice npm run deploy:create3`.
 
 Host builds bundle the stack's signed pointer, which `curl -s https://<domain>/api/stack | jq -r .link` prints.
 A new `PPN_STACK_FORK_SECRET` means a new pointer in every build that bundles this stack.
