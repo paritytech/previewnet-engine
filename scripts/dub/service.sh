@@ -127,15 +127,31 @@ fi
 # the pinned tag. Set here and not in the TOML because it is a path on this machine.
 export GATEWAY_DOCS_ROOT="${GATEWAY_DOCS_ROOT:-$BIN_DIR/identity-docs}"
 
-# The JWT signing seed. The default below is a public constant, so anything holding it can
-# mint tokens this backend accepts: fine on a laptop, fatal anywhere reachable. A deployment
-# is any run that named a secrets file, and it has to state its own.
+# The JWT signing seed. A run with a secrets file has to set its own. Any other run shares a
+# random seed through the file below, in the run's data dir; DUB v0.10.0 rejects published
+# dev seeds, so there is no constant default.
 if [[ -n "${PPN_SECRETS_FILE:-}" && -z "${JWT_ED25519_SECRET:-}" ]]; then
     echo "[$ROLE] JWT_ED25519_SECRET is not set in $PPN_SECRETS_FILE." >&2
-    echo "       The dev default is public; a deployment must supply its own seed." >&2
+    echo "       A deployment must supply its own seed." >&2
     exit 1
 fi
-export JWT_ED25519_SECRET="${JWT_ED25519_SECRET:-0x0101010101010101010101010101010101010101010101010101010101010101}"
+if [[ -z "${JWT_ED25519_SECRET:-}" ]]; then
+    SEED_FILE="${DATA_DIR:-${PPN_DATA_DIR:-$PPN_WS/data}}/dub-jwt-ed25519-secret"
+    if [[ ! -s "$SEED_FILE" ]]; then
+        mkdir -p "$(dirname "$SEED_FILE")" && SEED_TMP="$(mktemp "$SEED_FILE.XXXXXX")" \
+            && node -e 'process.stdout.write("0x" + require("crypto").randomBytes(32).toString("hex"))' > "$SEED_TMP" \
+            || { echo "[$ROLE] could not write a JWT seed to $SEED_FILE" >&2; rm -f "${SEED_TMP:-}"; exit 1; }
+        # Fails when another service linked its seed first; every service then reads that one.
+        ln "$SEED_TMP" "$SEED_FILE" 2>/dev/null
+        rm -f "$SEED_TMP"
+    fi
+    JWT_ED25519_SECRET="$(cat "$SEED_FILE" 2>/dev/null)"
+    if [[ ! "$JWT_ED25519_SECRET" =~ ^0x[0-9a-f]{64}$ ]]; then
+        echo "[$ROLE] $SEED_FILE does not hold a 32-byte hex JWT seed; delete it to generate a new one." >&2
+        exit 1
+    fi
+fi
+export JWT_ED25519_SECRET
 
 # device-attestation mints JWTs with the secret above; the ticket APIs verify them, and v0.2.0 requires
 # the verification key explicitly (JWT_JWKS_JSON or JWT_ED25519_PUBLIC_KEY). Derived from the
