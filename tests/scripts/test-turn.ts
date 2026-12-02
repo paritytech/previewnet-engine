@@ -15,7 +15,13 @@ import { dubToken } from "./dub-auth";
 const SUCCESS = 1 as const;
 const FAILURE = 0 as const;
 
-const HOST = "127.0.0.1";
+// TURN_HOST and DUB_BASE point the test at a deployed relay instead of the local one.
+const HOST = process.env.TURN_HOST || "127.0.0.1";
+// The product the issue-with-proof checks ask for: previewnet's locally, and against a deployed
+// DUB only the one TURN_PROOF_PRODUCT names. A network without TURN proof products serves no
+// proof route.
+const PROOF_PRODUCT =
+  process.env.TURN_PROOF_PRODUCT ?? (process.env.DUB_BASE ? "" : "dim2.testnet");
 const PORT = 3478;
 const EXPECTED_SERVERS = [
   `stun:${HOST}:${PORT}`,
@@ -170,7 +176,8 @@ export async function run(nodeName: string, _networkInfo: NetworkInfo, _args: st
       return FAILURE;
     }
     const creds = (await res.json()) as { servers: string[]; username: string; password: string; ttl: number };
-    if (JSON.stringify(creds.servers) !== JSON.stringify(EXPECTED_SERVERS)) {
+    // Behind https a fourth, turns:, follows the three plain servers.
+    if (JSON.stringify(creds.servers.slice(0, 3)) !== JSON.stringify(EXPECTED_SERVERS)) {
       console.error(`[TEST] FAIL ICE servers ${JSON.stringify(creds.servers)}, expected ${JSON.stringify(EXPECTED_SERVERS)}`);
       return FAILURE;
     }
@@ -184,38 +191,43 @@ export async function run(nodeName: string, _networkInfo: NetworkInfo, _args: st
     }
     console.log(`[TEST] ok relay allocated at ${xorAddress(relayed)}`);
 
-    // Previewnet lists TURN proof products, so turn-api serves the proof route. An empty body
-    // is rejected as malformed; without the route it is a 404.
-    const proof = await fetch(`${DUB_BASE}/api/v1/turn/issue-with-proof`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    });
-    if (proof.status !== 400) {
-      console.error(`[TEST] FAIL turn/issue-with-proof: ${proof.status} ${await proof.text()}`);
-      return FAILURE;
-    }
-    console.log("[TEST] ok turn/issue-with-proof is served");
+    if (!PROOF_PRODUCT) {
+      console.log("[TEST] skip turn/issue-with-proof: TURN_PROOF_PRODUCT names no product");
+    } else {
+      // The network lists PROOF_PRODUCT as a TURN proof product, so turn-api serves the proof
+      // route. An empty body is rejected as malformed; without the route it is a 404.
+      const proof = await fetch(`${DUB_BASE}/api/v1/turn/issue-with-proof`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      if (proof.status !== 400) {
+        console.error(`[TEST] FAIL turn/issue-with-proof: ${proof.status} ${await proof.text()}`);
+        return FAILURE;
+      }
+      console.log("[TEST] ok turn/issue-with-proof is served");
 
-    // A well-formed request with a zero proof: 403 once DUB has the People chain's ring roots,
-    // 503 while it has none.
-    const proofResponse = await fetch(`${DUB_BASE}/api/v1/turn/issue-with-proof`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        productId: "dim2.testnet",
-        collection: `0x${Buffer.from("pop:polkadot.network/people-lite").toString("hex")}`,
-        proof: `0x${"00".repeat(785)}`,
-        ringIndex: 0,
-        ringRevision: 0,
-        timestamp: Math.floor(Date.now() / 1000),
-      }),
-    });
-    if (proofResponse.status !== 403) {
-      console.error(`[TEST] FAIL turn/issue-with-proof with a zero proof: ${proofResponse.status} ${await proofResponse.text()}`);
-      return FAILURE;
+      // A well-formed request with a zero proof: 403 once DUB has the People chain's ring roots,
+      // 503 while it has none.
+      const proofResponse = await fetch(`${DUB_BASE}/api/v1/turn/issue-with-proof`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          productId: PROOF_PRODUCT,
+          collection: `0x${Buffer.from("pop:polkadot.network/people-lite").toString("hex")}`,
+          proof: `0x${"00".repeat(785)}`,
+          ringIndex: 0,
+          ringRevision: 0,
+          timestamp: Math.floor(Date.now() / 1000),
+        }),
+      });
+      if (proofResponse.status !== 403) {
+        const answer = `${proofResponse.status} ${await proofResponse.text()}`;
+        console.error(`[TEST] FAIL turn/issue-with-proof with a zero proof: ${answer}`);
+        return FAILURE;
+      }
+      console.log("[TEST] ok turn/issue-with-proof has the ring roots");
     }
-    console.log("[TEST] ok turn/issue-with-proof has the ring roots");
 
     const refused = await allocate(creds.username, `${creds.password}x`);
     if (errorCode(refused) !== 401) {
