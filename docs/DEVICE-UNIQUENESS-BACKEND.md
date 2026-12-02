@@ -265,6 +265,11 @@ And the secrets, in `scripts/dub/service.sh` rather than the TOML (see
 (see [TURN.md](TURN.md)). It also reads `TURN_PROOF_GENESIS` from People when the network
 lists TURN proof products.
 
+Without a secrets file, `JWT_ED25519_SECRET` is a random seed generated once into
+`dub-jwt-ed25519-secret` in the run's data dir (`$DATA_DIR`, else `$PPN_DATA_DIR`, else
+`<workspace>/data/`), and every service reads it from there. DUB v0.10.0 rejects published dev
+seeds, so there is no constant default.
+
 The rest stay dormant under the dev defaults: `PAYMENT_MASTER_ACCOUNT` /
 `PAYMENT_AMOUNT_PLANCK` are only read when `PAYMENT_LANE_ENABLED=true` (default false,
 and compose sets no payment vars at all), `POC_HMAC_SECRET` only under

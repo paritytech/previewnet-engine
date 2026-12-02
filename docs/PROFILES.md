@@ -58,7 +58,7 @@ example does not list, and on a deployable key in a local file; `ppn start` refu
 A key the engine starts reading goes into the example, and every deployment's check fails until
 it supplies it.
 
-With `PPN_SECRETS_FILE` unset, every consumer runs `local`. That is the developer ergonomic, and it is safe precisely because it is the *stated* absence of a deployment rather than a failed lookup. Anything that must not be guessed is gated on this instead of on a filesystem probe: the dashboard's sudo actions key off what the socket is bound to (see [DASHBOARD.md](DASHBOARD.md)), and the identity backend refuses to start on the public dev JWT seed once a secrets file is named.
+With `PPN_SECRETS_FILE` unset, every consumer runs `local`. That is the developer ergonomic, and it is safe precisely because it is the *stated* absence of a deployment rather than a failed lookup. Anything that must not be guessed is gated on this instead of on a filesystem probe: the dashboard's sudo actions key off what the socket is bound to (see [DASHBOARD.md](DASHBOARD.md)), and the identity backend does not start without its own JWT seed once a secrets file is set.
 
 ## What deployable mode does NOT change
 
