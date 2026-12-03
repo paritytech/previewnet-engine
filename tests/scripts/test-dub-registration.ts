@@ -10,7 +10,7 @@ import { waitForDubReady } from "./dub-ready";
 import { dubToken } from "./dub-auth";
 
 // Registers a brand-new person end to end and waits for the username to land on
-// People Chain and appear in the indexer's projection.
+// People Chain and Asset Hub and appear in the indexer's projection.
 //
 // Mode-agnostic on purpose: it registers a fresh random account every run, so it
 // behaves identically against a genesis chain (no prior usernames) and a fork
@@ -18,7 +18,7 @@ import { dubToken } from "./dub-auth";
 //
 // Deliberately no import from ./utils — that pulls the papi descriptors, which
 // need codegen against the runtime WASM. Everything here is HTTP plus crypto, and
-// the one chain read goes through the untyped API.
+// the chain reads go through the untyped API.
 
 const SUCCESS = 1 as const;
 const FAILURE = 0 as const;
@@ -50,9 +50,12 @@ function loadVerifiable(): Verifiable {
 
 const GATEWAY_PORT = 8092;
 const BASE = `http://127.0.0.1:${GATEWAY_PORT}`;
+const ASSET_HUB_NODE = "asset-hub-collator1";
 
 // The message prefix pallet people-lite signs over, from its MSG_PREFIX const.
 const MSG_PREFIX = new TextEncoder().encode("pop:people-lite:register using");
+// The message prefix the DotnsGateway pallet checks reservations against, its RESERVE_MSG_PREFIX.
+const RESERVE_MSG_PREFIX = new TextEncoder().encode("pop:dotns-gateway:reserve");
 
 // twox128("NetworkSuffix") ++ twox128("NetworkSuffix"): the People chain's network suffix.
 const NETWORK_SUFFIX_KEY =
@@ -127,9 +130,28 @@ async function signingContext(wsUri: string): Promise<Uint8Array | null> {
   return blake2b256(cat(utf8("product/peopl."), suffix, utf8("/"), sigSuffix));
 }
 
-// The account's consumer record on People Chain, which is what the indexer projects
-// search from, so a projection the chain does not back cannot pass. Waits for it to be
-// finalized: the indexer can serve a record a few blocks before finality reaches it.
+/** DotnsGateway's `SigningContext` constant on Asset Hub, which a reservation is signed in. */
+async function fetchDotnsSigningContext(wsUri: string): Promise<Uint8Array> {
+  const client = createClient(getWsProvider(wsUri));
+  try {
+    const context: Binary = await client.getUnsafeApi().constants.DotnsGateway.SigningContext();
+    return context.asBytes();
+  } finally {
+    client.destroy();
+  }
+}
+
+/** SCALE `Vec<u8>`: the compact length, then the bytes. Lengths up to 2^14 - 1. */
+function encodeScaleBytes(bytes: Uint8Array): Uint8Array {
+  const length = bytes.length << 2;
+  const prefix =
+    bytes.length < 64 ? Uint8Array.from([length]) : Uint8Array.from([(length | 1) & 0xff, length >> 8]);
+  return cat(prefix, bytes);
+}
+
+// The account's consumer record on People Chain, which PeopleLite.attest writes, so a
+// search hit the chain does not back cannot pass. Waits for it to be finalized: the
+// indexer can serve a record a few blocks before it is finalized.
 async function finalizedConsumer(
   wsUri: string,
   address: string
@@ -218,15 +240,35 @@ export async function run(
     const attRes = await fetch(`${BASE}/api/v1/attester`, { headers: auth });
     const { attester } = (await attRes.json()) as { attester: string };
     const usernameBytes = new TextEncoder().encode(username);
+    const attesterBytes = new Uint8Array(Buffer.from(attester.replace(/^0x/, ""), "hex"));
     const consumerPayload = cat(
       publicKey,
-      new Uint8Array(Buffer.from(attester.replace(/^0x/, ""), "hex")),
+      attesterBytes,
       identifierKey,
-      Uint8Array.from([usernameBytes.length * 4]), // SCALE compact length
-      usernameBytes,
+      encodeScaleBytes(usernameBytes),
       Uint8Array.from([0]) // Option::None reserved_username
     );
     const consumerRegistrationSignature = keyPair.sign(accountPayload(consumerPayload));
+
+    // --- dotNS reservation signature ---------------------------------------
+    // username-indexer serves search from Asset Hub's DotnsGateway::AccountNames, which
+    // only DotnsGateway.reserve_name writes, and the writer submits that only for a claim
+    // that contains this signature: DotnsGateway::construct_reservation_message, in the pallet's
+    // signing context.
+    const signedAt = Math.floor(Date.now() / 1000);
+    const signedAtBytes = new Uint8Array(8);
+    new DataView(signedAtBytes.buffer).setBigUint64(0, BigInt(signedAt), true);
+    const reservation = cat(
+      encodeScaleBytes(RESERVE_MSG_PREFIX),
+      publicKey,
+      attesterBytes,
+      encodeScaleBytes(usernameBytes),
+      encodeScaleBytes(identifierKey),
+      Uint8Array.from([0]), // Option::None reserved_base_label
+      signedAtBytes
+    );
+    const dotnsContext = await fetchDotnsSigningContext(networkInfo.nodesByName[ASSET_HUB_NODE].wsUri);
+    const dotnsSignature = keyPair.sign(cat(dotnsContext, reservation));
 
     // --- register ----------------------------------------------------------
     const regRes = await fetch(`${BASE}/api/v1/usernames`, {
@@ -240,6 +282,7 @@ export async function run(
         proofOfOwnership: toHex(proofOfOwnership),
         consumerRegistrationSignature: toHex(consumerRegistrationSignature),
         identifierKey: toHex(identifierKey),
+        dotns: { signature: toHex(dotnsSignature), signedAt },
       }),
     });
     if (regRes.status !== 202) {
@@ -252,9 +295,9 @@ export async function run(
     // --- wait for it to land on chain and reach the projection -------------
     //
     // Registration is asynchronous: device-attestation-api only writes an outbox row, and
-    // device-attestation-chain-writer submits PeopleLite.attest from there. Search going
-    // green proves the whole chain — writer lease, attestation allowance,
-    // signing, submission, finalization, and the indexer projection.
+    // device-attestation-chain-writer submits PeopleLite.attest and DotnsGateway.reserve_name
+    // from there. Search returning the username verifies the whole path — writer lease, attestation
+    // allowances, signing, submission, finalization, and the indexer projection.
     const deadline = Date.now() + LANDING_TIMEOUT_MS;
     // Kept for the failure path: what search last said, verbatim. Without it a mismatch and an
     // empty result look identical from the outside, which is how a rendering bug spent two days

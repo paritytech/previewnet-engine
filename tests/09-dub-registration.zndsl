@@ -15,9 +15,10 @@ alice-paseo-validator: parachain 1502 block height is at least 5 within 500 seco
 # Registration
 # ============================================
 
-# Registers a fresh person and waits for the username to reach People Chain and
-# the indexer's projection: challenge -> sr25519 proof -> JWT -> POST usernames
-# -> outbox -> identity-chain-writer -> PeopleLite.attest -> search.
+# Registers a fresh person and waits for the username on People Chain, Asset Hub and
+# the indexer's projection: challenge -> sr25519 proof -> JWT -> POST usernames with a dotNS
+# reservation -> outbox -> chain writer -> PeopleLite.attest and DotnsGateway.reserve_name
+# -> search.
 #
 # Search going green is what makes this worth running. It is the only assertion
 # that covers the writer's lease, the attestation allowance, the attester's
