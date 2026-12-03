@@ -94,13 +94,8 @@ export function dubDatabaseUrl(database: string, postgresPort: number): string {
 }
 
 /**
- * The People Chain endpoint every backend service must be given.
- *
- * Never omit this. device-attestation-api and its chain writer do not fail when
- * PEOPLE_RPC_URL is unset — they silently default to the *public* Paseo endpoint
- * (identity-service/src/config.rs:215, chain/writer.rs:91), which would point a
- * signing writer at a network nobody intended. Only username-indexer treats it
- * as required.
+ * The People Chain endpoint the backend services read and sign against. Loopback only, so a
+ * writer can't connect to a public network.
  */
 export function peopleRpcUrl(peoplePort: number): string {
   const url = `ws://127.0.0.1:${peoplePort}`;
