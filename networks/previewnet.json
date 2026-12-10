@@ -28,16 +28,16 @@
     },
     "bulletin": {
       "repo": "paritytech/polkadot-bulletin-chain",
-      "tag": "v0.0.29-paseo",
+      "tag": "v0.0.30-paseo",
       "_note": "bulletin tags the paseo build with a -paseo suffix; \"latest\" there can resolve to a release for another network, so pin an explicit tag"
     },
     "web3-storage": {
       "repo": "paritytech/web3-storage",
-      "tag": "v0.5.1-paseo"
+      "tag": "v0.5.3-paseo"
     },
     "web3-storage-provider": {
       "repo": "paritytech/web3-storage",
-      "tag": "v0.5.1-paseo"
+      "tag": "v0.5.3-provider"
     }
   },
   "genesisConfig": {
