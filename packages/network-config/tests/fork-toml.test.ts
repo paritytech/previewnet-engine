@@ -496,6 +496,10 @@ describe('generateForkToml — non-previewnet bundles', () => {
     assert.ok(devnetToml().includes('name = "grant-invites"'));
   });
 
+  it("sets DUB's PEOPLE_SS58_PREFIX to 0 on a Polkadot fork", () => {
+    assert.match(polkadotToml(), /\{ name = "PEOPLE_SS58_PREFIX", value = "0" \}/);
+  });
+
   // Westend doesn't run any of the Individuality pallets, so the identity backend and the grants
   // that feed it would only fail on a Westend fork. eth-rpc serves Asset Hub there as anywhere.
   it("doesn't run the identity backend or the Individuality grants on a Westend fork", () => {

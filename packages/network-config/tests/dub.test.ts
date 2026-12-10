@@ -157,6 +157,20 @@ describe('dubServices', () => {
     assert.equal(inviter, BOB_SS58, 'the TOML names an account that is not //Bob');
   });
 
+  // v0.11.0's indexer refuses to boot without it, and all-in-one carries the indexer. A wrong
+  // value boots fine and renders every account in search as another network's address.
+  it('gives all-in-one the People SS58 prefix, and only all-in-one', () => {
+    const [api, ...workers] = dubServices(PORTS);
+    assert.equal(api.role, 'all-in-one');
+    assert.equal(api.env.PEOPLE_SS58_PREFIX, '42');
+    for (const svc of workers) assert.ok(!('PEOPLE_SS58_PREFIX' in svc.env), `${svc.name} PEOPLE_SS58_PREFIX`);
+    assert.equal(dubServices(PORTS, undefined, undefined, [], 0)[0].env.PEOPLE_SS58_PREFIX, '0');
+    assert.match(
+      dubCustomProcesses(PORTS, undefined, undefined, true, [], 0),
+      /\{ name = "PEOPLE_SS58_PREFIX", value = "0" \}/
+    );
+  });
+
   // Private keys must not reach the generated TOML: the deployable profile
   // keeps them at runtime only (docs/PROFILES.md). service.sh injects these.
   it('emits no secret material', () => {

@@ -56,7 +56,7 @@ import {
 } from './toml-generator.js';
 import type { Parachain } from './types.js';
 import type { ForkManifest } from './bundle.js';
-import { DEFAULT_NETWORK, type NetworkDef } from './networks.js';
+import { DEFAULT_NETWORK, peopleSs58Prefix, type NetworkDef } from './networks.js';
 import { loadNetwork } from './load.js';
 import { dubCustomProcesses } from './dub.js';
 import { overrideArgs } from './args.js';
@@ -394,7 +394,8 @@ export function generateForkToml(options: GenerateForkTomlOptions): string {
           undefined,
           scriptsDir,
           net.services['turn'] !== false,
-          net.turnProofProducts
+          net.turnProofProducts,
+          peopleSs58Prefix(net)
         )
       : '';
 

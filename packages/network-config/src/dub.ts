@@ -26,6 +26,8 @@
 // deployable profile already draws: public identifiers at generate time,
 // private keys at runtime only.
 
+import { DEFAULT_SS58_PREFIX } from './networks.js';
+
 /** Well-known dev account. Also what PPN grants attestation allowance to. */
 export const ALICE_SS58 = '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY';
 
@@ -116,12 +118,16 @@ export function peopleRpcUrl(peoplePort: number): string {
  * into genesis — so it belongs in the TOML. It stays equal to the writer's signing key on
  * purpose: the writer derives proxying from whether the two differ, and equal means it attests
  * directly, so People Chain needs no proxy registration.
+ *
+ * `peopleSs58Prefix` is People's, from the network descriptor (`peopleSs58Prefix()`): 42 on
+ * previewnet and the paseo forks, 0 on a Polkadot fork.
  */
 export function dubServices(
   ports: DubPorts,
   attesterAccount: string = ALICE_SS58,
   inviterAccount: string = BOB_SS58,
-  turnProofProducts: string[] = []
+  turnProofProducts: string[] = [],
+  peopleSs58Prefix: number = DEFAULT_SS58_PREFIX
 ): DubService[] {
   const rpc = peopleRpcUrl(ports.people);
   const db = (name: (typeof DUB_DATABASES)[number]) => dubDatabaseUrl(name, ports.postgres);
@@ -171,6 +177,12 @@ export function dubServices(
       env: {
         ...common,
         BIND_ADDR: `127.0.0.1:${ports.gateway}`,
+        // The prefix username-indexer renders every account in search with. Required since
+        // v0.11.0, with no default: the indexer reads Asset Hub only, whose prefix can differ
+        // from People's. A wrong value fails nothing, accounts just render as another
+        // network's addresses. Only all-in-one carries the indexer, and upstream's compose
+        // forbids the key on every other role, so it is not in `common`.
+        PEOPLE_SS58_PREFIX: String(peopleSs58Prefix),
         // Credentials are HMAC-signed for our own eturnal relay, not minted by Cloudflare
         // (turn-api's default). The realm is public, so it belongs here; the signing secret
         // and ICE_SERVERS depend on the host, so service.sh supplies them.
@@ -232,13 +244,14 @@ export function dubCustomProcesses(
   scriptsDir: string = '{{SCRIPTS}}',
   // The TURN/STUN relay whose credentials turn-api mints (docs/TURN.md).
   turn: boolean = true,
-  turnProofProducts: string[] = []
+  turnProofProducts: string[] = [],
+  peopleSs58Prefix: number = DEFAULT_SS58_PREFIX
 ): string {
   const wait = `127.0.0.1:${ports.postgres}`;
 
   // zombienet validates custom_process args as CLI arguments — each must parse
   // as a flag or --key=value, so bare positionals are rejected outright.
-  const blocks = dubServices(ports, attesterAccount, undefined, turnProofProducts).map(
+  const blocks = dubServices(ports, attesterAccount, undefined, turnProofProducts, peopleSs58Prefix).map(
     (svc) => `
 [[custom_processes]]
 name = "${svc.name}"
