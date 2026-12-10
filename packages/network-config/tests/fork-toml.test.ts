@@ -482,27 +482,18 @@ describe('generateForkToml — non-previewnet bundles', () => {
   });
 
   // Polkadot has no sudo, so a process whose only move is a root call cannot run there. The
-  // ones that only need the chain to exist (ipfs, eth-rpc, the product import) still do.
+  // ones that only need the chain to exist (dub, ipfs, eth-rpc, the product import) still do.
   it('leaves the sudo-dispatching services out of a fork without sudo', () => {
     const toml = polkadotToml();
     for (const name of ['increase-people-lite-attestation-allowance',
       'increase-dotns-attestation-allowance', 'grant-invites']) {
       assert.ok(!toml.includes(`name = "${name}"`), `${name} needs sudo`);
     }
-    for (const name of ['eth-rpc', 'ipfs-daemon', 'pin-design-families']) {
+    for (const name of ['eth-rpc', 'ipfs-daemon', 'dub-api', 'pin-design-families']) {
       assert.ok(toml.includes(`name = "${name}"`), `${name} should still run`);
     }
     // devnet has sudo, so there the grants run.
     assert.ok(devnetToml().includes('name = "grant-invites"'));
-  });
-
-  // PPN fetches DUB's testnet build, whose metadata, network and invite roles are paseo's.
-  it("doesn't run the identity backend on a Polkadot fork", () => {
-    const toml = polkadotToml();
-    for (const name of ['dub-postgres', 'dub-api', 'device-attestation-chain-writer',
-      'registration-queue', 'invite-tickets-pool', 'turn']) {
-      assert.ok(!toml.includes(`name = "${name}"`), `${name} runs on polkadot`);
-    }
   });
 
   // Westend doesn't run any of the Individuality pallets, so the identity backend and the grants

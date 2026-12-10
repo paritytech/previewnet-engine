@@ -17,6 +17,7 @@ import {
   asHttp,
   asWs,
   DEFAULT_NETWORK,
+  peopleSs58Prefix,
   type NetworkDef,
 } from '../src/networks.js';
 import { loadNetwork } from '../src/load.js';
@@ -324,6 +325,30 @@ describe('turnProofProducts', () => {
   it('rejects a product that is not a name under the network TLD', () => {
     assert.throws(loadEdited((raw) => ({ ...raw, turnProofProducts: ['dim2'] })), /dotNS names under \.testnet/);
     assert.throws(loadEdited((raw) => ({ ...raw, turnProofProducts: ['dim2.paseo'] })), /dotNS names under \.testnet/);
+  });
+});
+
+// DUB's username indexer renders accounts with it and reads only Asset Hub, so it cannot learn
+// People's from the chain. Nothing fails on a wrong one, which is why each network states it.
+describe('People SS58 prefix', () => {
+  it('is 42 unless the descriptor says otherwise, and 0 on Polkadot', () => {
+    for (const name of ['previewnet', 'paseo-next-v2', 'devnet']) {
+      assert.equal(peopleSs58Prefix(loadNetwork(name)), 42, name);
+    }
+    assert.equal(peopleSs58Prefix(loadNetwork('polkadot')), 0);
+  });
+
+  it('rejects a prefix SS58 cannot encode', () => {
+    for (const ss58Prefix of [-1, 16384, 1.5, '42']) {
+      assert.throws(
+        loadEdited((raw) => ({
+          ...raw,
+          parachains: raw.parachains.map((p) => (p.key === 'people' ? { ...p, ss58Prefix } : p)),
+        })),
+        /parachains\.people\.ss58Prefix must be an integer in 0\.\.16383/,
+        String(ss58Prefix)
+      );
+    }
   });
 });
 

@@ -50,6 +50,7 @@
       "key": "people",
       "paraId": 1004,
       "cores": 3,
+      "ss58Prefix": 0,
       "spec": "people",
       "rpc": "wss://polkadot-people-rpc.polkadot.io",
       "specSource": "builtin:people-polkadot",
@@ -77,9 +78,7 @@
         "name": "eth-rpc",
         "release": "polkadot-sdk"
       }
-    },
-    "dub": false,
-    "_note": "DUB is built per network and PPN fetches the testnet build (paseo metadata, PEOPLE_NETWORK=paseo, invite roles Polkadot has none of). Off, with the TURN relay it feeds, until those follow the network."
+    }
   },
   "stack": {
     "tld": "dot"

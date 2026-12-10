@@ -14,7 +14,13 @@ import path from 'node:path';
 import { repoRoot } from './repo-root.js';
 import { PARACHAIN_KEYS } from './types.js';
 import type { Parachain, ChainKey, ChainDef, LogLevel, GenerateTomlOptions } from './types.js';
-import { DEFAULT_NETWORK, MAX_VALIDATORS, type NetworkDef, type NetworkParachain } from './networks.js';
+import {
+  DEFAULT_NETWORK,
+  MAX_VALIDATORS,
+  peopleSs58Prefix,
+  type NetworkDef,
+  type NetworkParachain,
+} from './networks.js';
 import { loadNetwork } from './load.js';
 import { dubCustomProcesses } from './dub.js';
 import { addMissing, flagOf, overrideArgs } from './args.js';
@@ -604,7 +610,7 @@ command = "{{SCRIPTS}}/grant-invites.sh"
     people: PORTS.people,
     assetHub: PORTS['asset-hub'],
     gateway: requiredPort('DUB_PORT'),
-  }, undefined, undefined, serviceEnabled('turn'), genesisNet().turnProofProducts)
+  }, undefined, undefined, serviceEnabled('turn'), genesisNet().turnProofProducts, peopleSs58Prefix(genesisNet()))
 )}
 ${section(serviceEnabled('patch-bootnodes'), `
 [[custom_processes]]

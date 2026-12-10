@@ -133,7 +133,18 @@ export interface NetworkParachain {
    * which shortens block time only when the runtime is built for that many blocks per relay block.
    */
   cores: number;
+  /**
+   * The SS58 prefix this chain renders accounts with, `DEFAULT_SS58_PREFIX` when absent.
+   * DUB's username indexer reads only Asset Hub, so it cannot learn People's from the chain.
+   */
+  ss58Prefix?: number;
 }
+
+/** The generic Substrate prefix every network here uses, except Polkadot's People (0). */
+export const DEFAULT_SS58_PREFIX = 42;
+
+/** SS58 encodes a prefix in at most 14 bits, so every prefix is below this. */
+const SS58_PREFIX_BOUND = 16384;
 
 /** RPC node i of a parachain listens on the chain's port + i, below the next chain's port. */
 export const MAX_RPC_NODES = 9;
@@ -141,7 +152,7 @@ export const MAX_RPC_NODES = 9;
 /** Relay RPC ports are `RELAY_BASE_PORT + i`, and the eleventh would land on People's. */
 export const MAX_VALIDATORS = 10;
 
-type ChainFields = Omit<NetworkParachain, 'key' | 'paraId' | 'rpcNodes' | 'rpcNodeArgs' | 'cores'>;
+type ChainFields = Omit<NetworkParachain, 'key' | 'paraId' | 'rpcNodes' | 'rpcNodeArgs' | 'cores' | 'ss58Prefix'>;
 
 export interface NetworkRelay extends ChainFields {
   /** Built-in chain name doppelganger runs with (ZOMBIE_CHAIN), e.g. 'paseo'. */
@@ -405,6 +416,12 @@ export function loadDescriptor(name: string): NetworkDef {
     if (p.aura !== undefined && p.aura !== 'sr25519' && p.aura !== 'ed25519') {
       bad(`parachain ${p.key}: aura must be "sr25519" or "ed25519"`);
     }
+    if (
+      p.ss58Prefix !== undefined &&
+      (!Number.isInteger(p.ss58Prefix) || p.ss58Prefix < 0 || p.ss58Prefix >= SS58_PREFIX_BOUND)
+    ) {
+      bad(`parachains.${p.key}.ss58Prefix must be an integer in 0..${SS58_PREFIX_BOUND - 1}`);
+    }
     checkBinary(`parachains.${p.key}`, p.binary);
     checkRuntime(`parachains.${p.key}`, p.runtime);
     if (seen.has(p.key)) bad(`parachain ${p.key} listed twice`);
@@ -520,6 +537,11 @@ export function loadDescriptor(name: string): NetworkDef {
     stack,
     todos,
   };
+}
+
+/** The SS58 prefix People renders accounts with: `ss58Prefix` on its entry, else the default. */
+export function peopleSs58Prefix(net: Pick<NetworkDef, 'parachains'>): number {
+  return net.parachains.find((p) => p.key === 'people')?.ss58Prefix ?? DEFAULT_SS58_PREFIX;
 }
 
 /** The dotNS TLD: `stack.tld`, else a genesis network's `genesisConfig.networkSuffix`. */
