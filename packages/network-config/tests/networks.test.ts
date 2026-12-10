@@ -329,7 +329,7 @@ describe('turnProofProducts', () => {
 });
 
 // DUB's username indexer renders accounts with it and reads only Asset Hub, so it cannot learn
-// People's from the chain. Nothing fails on a wrong one, which is why each network states it.
+// People's from the chain. Nothing fails on a wrong one, so the tests below check it.
 describe('People SS58 prefix', () => {
   it('is 42 unless the descriptor says otherwise, and 0 on Polkadot', () => {
     for (const name of ['previewnet', 'paseo-next-v2', 'devnet']) {

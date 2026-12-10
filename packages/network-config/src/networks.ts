@@ -140,7 +140,7 @@ export interface NetworkParachain {
   ss58Prefix?: number;
 }
 
-/** The generic Substrate prefix every network here uses, except Polkadot's People (0). */
+/** The generic Substrate prefix, which People uses on every network here except Polkadot (0). */
 export const DEFAULT_SS58_PREFIX = 42;
 
 /** SS58 encodes a prefix in at most 14 bits, so every prefix is below this. */
