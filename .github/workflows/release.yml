@@ -390,8 +390,8 @@ jobs:
           done
           ls -ltr packs
 
-      # The publisher reads the packs off this run; the npm token lives in
-      # paritytech/npm_publish_automation, not here.
+      # paritytech/npm_publish_automation reads the packs off this run and publishes them
+      # through npm trusted publishing.
       - uses: actions/upload-artifact@v7
         with:
           name: packages-${{ github.sha }}
@@ -402,7 +402,7 @@ jobs:
         with:
           route: POST /repos/paritytech/npm_publish_automation/actions/workflows/publish.yml/dispatches
           ref: main
-          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}", "artifact_name": "packages-{2}" }}'', github.repository, github.run_id, github.sha) }}'
+          inputs: '${{ format(''{{ "repo": "{0}", "run_id": "{1}", "artifact_name": "packages-{2}", "trusted_publishing": "yes" }}'', github.repository, github.run_id, github.sha) }}'
         env:
           GITHUB_TOKEN: ${{ secrets.NPM_PUBLISH_AUTOMATION_TOKEN }}
 

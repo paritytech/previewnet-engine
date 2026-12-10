@@ -118,10 +118,10 @@ the same way a checkout does.
 
 ## Shipping it
 
-`@parity/ppn` is the CLI, `@parity/ppn-network-config` the library behind it. Published through
-`paritytech/npm_publish_automation` — this repo builds, proves the tarballs, packs and dispatches;
-the npm token never lives here. Triggered by a `npm-v*` tag, not by the nightly network release,
-whose timestamped tags are not semver.
+`@parity/ppn` is the CLI, `@parity/ppn-network-config` the library behind it.
+The `Release` workflow builds, proves the tarballs, packs and dispatches them
+to `paritytech/npm_publish_automation`, which publishes them through npm trusted
+publishing.
 
 ```bash
 npx @parity/ppn start                # one-off
