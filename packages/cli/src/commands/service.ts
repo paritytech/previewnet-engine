@@ -561,7 +561,7 @@ async function increaseDotnsAttestationAllowance(ctx: ServiceContext, _deps: Ser
 // ---------------------------------------------------------------------------
 
 /**
- * Give the identity backend's inviter account invites to hand out, in both dimensions.
+ * Give the identity backend's inviter account `ProofOfInk` invites to hand out.
  *
  * Without this, invite-tickets-pool is not merely idle — it is actively harmful. It submits a
  * `Utility.force_batch` of `set_invite_ticket` every ~30 seconds regardless, every inner call
@@ -593,8 +593,7 @@ async function grantInvites(ctx: ServiceContext, _deps: ServiceDeps = {}): Promi
   dotRun(['chain', 'add', 'People', '--rpc', peopleWs]);
   const from = dotSudoAccount();
 
-  // Both dimensions the ticket pool cycles through; each pallet keeps its own invite book.
-  const dims = ['ProofOfInk', 'Game'] as const;
+  const dims = ['ProofOfInk'] as const;
   const available = (pallet: string) =>
     Number(dotRun([`People.query.${pallet}.AvailableInvites`, inviter]).trim() || '0');
 

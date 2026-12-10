@@ -123,8 +123,8 @@ export async function run(
       // is what a dropped role looks like.
       //
       // dim-tickets was a fourth until v0.3.0 deleted the service and its /api/v1/dim-ticket
-      // route; the shipping clients claim Game and ProofOfInk credentials through
-      // invite-tickets instead, which is the row below.
+      // route; the shipping clients claim ProofOfInk invites through invite-tickets
+      // instead, which is the row below.
       ...[
         { name: "turn-api", path: "/api/v1/turn/issue" },
         { name: "invite-tickets-api", path: "/api/v1/invitation-ticket/claim" },

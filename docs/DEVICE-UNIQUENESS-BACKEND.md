@@ -76,9 +76,9 @@ a proxy People Chain has no registration for.
 
 ### The inviter needs invites
 
-`ppn service grant-invites` sudo-grants 1000 invites to the inviter in both dimensions
-(`ProofOfInk.grant_invites`, `Game.grant_invites`; origin `InvitationsOrigin`). It runs as
-a custom process next to the attestation-allowance grant, and re-running is safe.
+`ppn service grant-invites` uses a sudo call to grant the inviter 1000 `ProofOfInk` invites
+(`ProofOfInk.grant_invites`; origin `InvitationsOrigin`). It runs as a custom process next
+to the attestation-allowance grant, and re-running is safe.
 
 Without it the pool is worse than idle: `AvailableInvites` is 0 on a fresh chain, so every
 inner call fails (`submitted=1 registered=0 failed=1`) while still consuming a nonce —
@@ -281,8 +281,8 @@ request.
 ### Attester
 
 `ATTESTER_ACCOUNT` needs no new chain-side setup: PPN's
-`increase-people-lite-attestation-allowance` custom process sudo-grants 1000
-allowance to `5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY`, the same account
+`increase-people-lite-attestation-allowance` custom process uses a sudo call to grant
+1000 allowance to `5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY`, the same account
 upstream defaults to, and `increase-dotns-attestation-allowance` grants that account
 1000 on Asset Hub's DotnsGateway, which its dotNS reservations draw on. `ATTESTER_ALLOWANCE_FLOOR` (default 100) sits comfortably under
 that. A grant that lands after the writer starts is still picked up: the writer
