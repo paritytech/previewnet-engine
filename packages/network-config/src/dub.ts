@@ -171,6 +171,10 @@ export function dubServices(
       env: {
         ...common,
         BIND_ADDR: `127.0.0.1:${ports.gateway}`,
+        // Required since v0.11.0, no default: the SS58 prefix username-indexer renders
+        // accounts in. Only all-in-one carries the indexer, and upstream forbids it on the
+        // other roles. 42 is paseo People's, like PEOPLE_NETWORK above.
+        PEOPLE_SS58_PREFIX: '42',
         // Credentials are HMAC-signed for our own eturnal relay, not minted by Cloudflare
         // (turn-api's default). The realm is public, so it belongs here; the signing secret
         // and ICE_SERVERS depend on the host, so service.sh supplies them.

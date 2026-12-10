@@ -86,6 +86,12 @@ describe('dubServices', () => {
     }
   });
 
+  it('gives only all-in-one the People SS58 prefix', () => {
+    const [api, ...workers] = dubServices(PORTS);
+    assert.equal(api.env.PEOPLE_SS58_PREFIX, '42');
+    for (const svc of workers) assert.ok(!('PEOPLE_SS58_PREFIX' in svc.env), svc.name);
+  });
+
   it('serves the whole API on one port, off the IPFS gateway port', () => {
     const byName = Object.fromEntries(dubServices(PORTS).map((s) => [s.name, s]));
     // all-in-one carries every HTTP surface, so there is one address to bind and it is the

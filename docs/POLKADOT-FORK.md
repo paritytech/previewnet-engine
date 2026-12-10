@@ -68,9 +68,7 @@ chain what it authorized. The start then does the rest on its own: once the chai
 `enact-upgrades` process submits `apply_authorized_upgrade` for each seeded chain, waits for the
 relay's PVF pre-check and go-ahead, and the dashboard flips it to `2005000`. Its log is under
 the dashboard's logs tab. Budget about an hour per parachain: Polkadot's
-`validation_upgrade_delay` is 600 relay blocks, and the go-ahead only comes after it. dub
-restarts itself until People carries the Individuality pallets, so it comes up a few seconds
-after the People upgrade lands.
+`validation_upgrade_delay` is 600 relay blocks, and the go-ahead only comes after it.
 
 To redo one chain by hand, `make runtime-upgrade NETWORK=polkadot CHAIN=people
 ENACT_TIMEOUT_MIN=70` with no `WASM=` applies the blob the bite authorized; on a chain already
@@ -206,10 +204,11 @@ way v1's log collector does, and `ppn kill` removes them. Copy what you need bef
 
 ## Services on this fork
 
-Asset Hub's eth-rpc, Bulletin's IPFS daemon, the dashboard and the identity backend (dub)
-start with the chains. dub talks to the Individuality pallets, so it only does anything once
-People runs 2.5; before that its chain writer errors and can be ignored. What does not run,
-because each needs root on a chain that has none: the attestation allowance and invite grants
+Asset Hub's eth-rpc, Bulletin's IPFS daemon and the dashboard start with the chains. The
+identity backend (dub) and the TURN relay it mints credentials for are off (`"dub": false`):
+PPN fetches dub's testnet build, whose vendored metadata is next-people-paseo's, which runs
+with `PEOPLE_NETWORK=paseo` and starts invite-tickets roles a Polkadot build doesn't have.
+What does not run, because each needs root on a chain that has none: the attestation allowance and invite grants
 on People, HRMP opening and core assignment (both already in state), and the DotNS genesis
 steps on Asset Hub. Polkadot's Asset Hub carries no DotNS deployment, so there are no products
 to import into Bulletin either.
@@ -228,13 +227,9 @@ the upgrade command read `Sudo.Key` before checking whether the chain has a Sudo
   blocks (an hour), and the chains reporting `2005000`.
 - Stop and resume of a running fork. Mechanically it is only skipping the wipe, and each node
   restarts on its own database, but nobody has watched six validators come back after an hour.
-- Whether dub works against the fellowship's People runtime rather than previewnet's build.
-  dub signs with vendored metadata generated from next-people-paseo, previewnet's People; the
-  fellowship's people-polkadot 2005000 is built from the same pallets but is a different
-  runtime, and no dub release names it yet. Expect it to connect once People runs 2.5, then
-  either sign fine or log a metadata-drift `WARN` at boot (dub v0.5.0 does that) and fail to
-  encode submissions. The second outcome is a dub change, a people-polkadot entry in its known
-  runtimes, not an engine one. After that comes the attestation allowance and the invites,
-  which previewnet grants by sudo and Polkadot cannot.
+- dub on this fork. Turning it back on means fetching dub's `polkadot` build, running it with
+  `PEOPLE_NETWORK=polkadot` and `PEOPLE_SS58_PREFIX=0`, and leaving out the invite-tickets
+  roles. After that comes the attestation allowance, which previewnet grants by sudo and
+  Polkadot cannot.
 
 Tell the runbook what you find.
