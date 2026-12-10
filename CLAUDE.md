@@ -298,7 +298,8 @@ cat /tmp/zombie-*/alice-paseo-validator.log    # View specific node logs
   the registry to serve the version. That wait is the only proof of success: the handover is a
   fire-and-forget dispatch to another repo
 - The engine must be listed in `npm_publish_automation`'s `packages.ts`, keyed by repo name,
-  or the publish refuses
+  and both packages must list `npm_publish_automation` as a trusted publisher on npm.
+  Otherwise the publish fails
 
 ### On-demand bite (`.github/workflows/bite-network.yml`)
 
