@@ -121,13 +121,21 @@ export function peopleRpcUrl(peoplePort: number): string {
  *
  * `peopleSs58Prefix` is People's, from the network descriptor (`peopleSs58Prefix()`): 42 on
  * previewnet and the paseo forks, 0 on a Polkadot fork.
+ *
+ * `inviteTickets` is off on a network whose People runtime has no `ProofOfInk`,
+ * switched with `services: { "invite-tickets": false }`. Since v0.12.0 both invite-tickets
+ * roles check People for it when they connect and refuse to start without it, and
+ * all-in-one mounts invite-tickets, and so runs the same check, whenever
+ * `INVITE_TICKETS_DATABASE_URL` is set: one network without the pallet would take the whole
+ * API down. Off, the key is left out and no pool runs.
  */
 export function dubServices(
   ports: DubPorts,
   attesterAccount: string = ALICE_SS58,
   inviterAccount: string = BOB_SS58,
   turnProofProducts: string[] = [],
-  peopleSs58Prefix: number = DEFAULT_SS58_PREFIX
+  peopleSs58Prefix: number = DEFAULT_SS58_PREFIX,
+  inviteTickets: boolean = true
 ): DubService[] {
   const rpc = peopleRpcUrl(ports.people);
   const db = (name: (typeof DUB_DATABASES)[number]) => dubDatabaseUrl(name, ports.postgres);
@@ -142,7 +150,7 @@ export function dubServices(
   const databases = {
     DEVICE_ATTESTATION_DATABASE_URL: db('identity'),
     INDEXER_DATABASE_URL: db('username_indexer'),
-    INVITE_TICKETS_DATABASE_URL: db('invite_tickets'),
+    ...(inviteTickets && { INVITE_TICKETS_DATABASE_URL: db('invite_tickets') }),
   };
 
   // The Prometheus exporter binds before config validation, so leaving it on means five
@@ -208,7 +216,9 @@ export function dubServices(
       role: 'registration-queue',
       env: { ...common },
     },
-    { name: 'invite-tickets-pool', role: 'invite-tickets-pool', env: { ...common } },
+    ...(inviteTickets
+      ? [{ name: 'invite-tickets-pool', role: 'invite-tickets-pool', env: { ...common } }]
+      : []),
   ];
 }
 
@@ -245,13 +255,21 @@ export function dubCustomProcesses(
   // The TURN/STUN relay whose credentials turn-api mints (docs/TURN.md).
   turn: boolean = true,
   turnProofProducts: string[] = [],
-  peopleSs58Prefix: number = DEFAULT_SS58_PREFIX
+  peopleSs58Prefix: number = DEFAULT_SS58_PREFIX,
+  inviteTickets: boolean = true
 ): string {
   const wait = `127.0.0.1:${ports.postgres}`;
 
   // zombienet validates custom_process args as CLI arguments — each must parse
   // as a flag or --key=value, so bare positionals are rejected outright.
-  const blocks = dubServices(ports, attesterAccount, undefined, turnProofProducts, peopleSs58Prefix).map(
+  const blocks = dubServices(
+    ports,
+    attesterAccount,
+    undefined,
+    turnProofProducts,
+    peopleSs58Prefix,
+    inviteTickets
+  ).map(
     (svc) => `
 [[custom_processes]]
 name = "${svc.name}"

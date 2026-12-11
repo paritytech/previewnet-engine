@@ -333,6 +333,8 @@ function customProcesses(
     // Only the identity backend spends it, and that runs on People.
     if (name === 'increase-dotns-attestation-allowance' && !present.has('people')) return false;
     if (SUDO_PROCESSES.has(name) && !net.sudo) return false;
+    // The invites go to the ticket pool, which does not run with invite-tickets off.
+    if (name === 'grant-invites' && net.services['invite-tickets'] === false) return false;
     return net.services[name] !== false;
   })
     .map(
@@ -395,7 +397,8 @@ export function generateForkToml(options: GenerateForkTomlOptions): string {
           scriptsDir,
           net.services['turn'] !== false,
           net.turnProofProducts,
-          peopleSs58Prefix(net)
+          peopleSs58Prefix(net),
+          net.services['invite-tickets'] !== false
         )
       : '';
 

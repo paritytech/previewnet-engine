@@ -375,8 +375,16 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     missing(IDENTITY_BINARY, 'DUB_TAG is not set in config/versions.env');
   } else {
     const identityRelease = await release(versions.DUB_REPO, identityTag);
-    // The asset embeds the version without its leading `v`: tag v0.3.0 -> dub-0.3.0-<triple>.
-    const asset = `${IDENTITY_BINARY}-${identityTag.replace(/^v/, '')}-${versions.DUB_NETWORK}-${plat.triple}.tar.gz`;
+    // The asset embeds the version without its leading `v`. Releases from v0.12.0 ship one
+    // build for every network (dub-0.12.0-<triple>); up to v0.11.0 each network had its own
+    // (dub-0.11.0-testnet-<triple>), which DUB_NETWORK picks. Take whichever this tag has, so
+    // a manifest still pinning an older release keeps fetching.
+    const version = identityTag.replace(/^v/, '');
+    const asset = [
+      `${IDENTITY_BINARY}-${version}-${plat.triple}.tar.gz`,
+      `${IDENTITY_BINARY}-${version}-${versions.DUB_NETWORK}-${plat.triple}.tar.gz`,
+    ].find((name) => identityRelease.assets.some((a) => a.name === name))
+      ?? `${IDENTITY_BINARY}-${version}-${plat.triple}.tar.gz`;
     const archivePath = path.join(sharedDest, asset);
     // Stamped whatever happens below: writeProvenance drops entries whose file is absent, so
     // a failed download leaves no stamp rather than a false one.

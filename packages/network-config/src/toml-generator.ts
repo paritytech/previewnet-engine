@@ -597,7 +597,7 @@ name = "increase-dotns-attestation-allowance"
 command = "{{SCRIPTS}}/increase-dotns-attestation-allowance.sh"
 `
 )}${section(
-  has('people') && serviceEnabled('dub'),
+  has('people') && serviceEnabled('dub') && serviceEnabled('invite-tickets'),
   `
 [[custom_processes]]
 name = "grant-invites"
@@ -610,7 +610,8 @@ command = "{{SCRIPTS}}/grant-invites.sh"
     people: PORTS.people,
     assetHub: PORTS['asset-hub'],
     gateway: requiredPort('DUB_PORT'),
-  }, undefined, undefined, serviceEnabled('turn'), genesisNet().turnProofProducts, peopleSs58Prefix(genesisNet()))
+  }, undefined, undefined, serviceEnabled('turn'), genesisNet().turnProofProducts, peopleSs58Prefix(genesisNet()),
+    serviceEnabled('invite-tickets'))
 )}
 ${section(serviceEnabled('patch-bootnodes'), `
 [[custom_processes]]
