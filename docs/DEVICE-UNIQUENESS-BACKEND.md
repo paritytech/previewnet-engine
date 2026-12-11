@@ -36,6 +36,13 @@ service so they can deploy independently, which is not a concern here.
 | `registration-queue` | `registration-queue` | queue advancer | `identity` |
 | `invite-tickets-pool` | `invite-tickets-pool` | keeps the invite ticket pool topped up | `invite_tickets` |
 
+A network whose People runtime has no `ProofOfInk` (Polkadot) sets
+`services: { "invite-tickets": false }`. Both invite-tickets roles refuse to start on such a
+runtime, and all-in-one mounts invite-tickets — and refuses with it — whenever
+`INVITE_TICKETS_DATABASE_URL` is set. With the switch off the key is left out of every
+process, `invite-tickets-pool` and `grant-invites` do not run, and `/api/v1/invitation-ticket/claim`
+is not served.
+
 The database keeps the name `identity` while the key that carries it is
 `DEVICE_ATTESTATION_DATABASE_URL`: nothing upstream reads the database's own name, and
 renaming it would hand every existing cluster a choice between an authentication failure and
@@ -129,8 +136,10 @@ DUB_REPO=paritytech/device-uniqueness-backend-community
 DUB_TAG=v0.2.0
 ```
 
-`ppn fetch` downloads `dub-<version>-<network>-<triple>.tar.gz` (the tag without its leading `v`)
-and extracts the single `dub` into `bin/`. PPN no longer builds it: the
+`ppn fetch` downloads `dub-<version>-<triple>.tar.gz` (the tag without its leading `v`)
+and extracts the single `dub` into `bin/`. One build serves every network from v0.12.0; up
+to v0.11.0 each network had its own, `dub-<version>-<network>-<triple>.tar.gz`, and for
+those tags `DUB_NETWORK` still picks which. PPN no longer builds it: the
 `build-identity-backend` job is gone from `.github/workflows/release.yml`, along with the
 GitHub App token it needed to clone a private repo, the pinned Rust toolchain and roughly
 ten minutes of every release.
