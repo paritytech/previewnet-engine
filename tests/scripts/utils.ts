@@ -36,7 +36,6 @@ export type ChainName = keyof typeof CHAINS;
 /**
  * Create a dev account signer (Alice, Bob, etc.)
  * @param name - Dev account name (e.g., "Alice", "Bob")
- * @returns Transaction creator that signs as the dev account
  */
 export function getDevSigner(name: string): SignerTxCreator {
   const keyPair = devDerive(`//${name}`);

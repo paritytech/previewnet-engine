@@ -260,7 +260,7 @@ jobs:
           node --input-type=module -e '
             const { ensureFunds } = await import(process.argv[1] + "/@parity/ppn/dist/upgrade/fund.js");
             const free = await ensureFunds({ wsUrl: "ws://127.0.0.1:10000", minFree: 0n });
-            console.log("✓ upgrade path loads and reads from the npm install; relay Alice holds", free);
+            console.log("✓ upgrade path loads from the npm install, relay Alice free balance:", free);
           ' "$(npm root -g)"
 
       # The fork path, from the same install. A full fork spawn would double this job, but the
