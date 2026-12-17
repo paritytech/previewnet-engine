@@ -250,7 +250,7 @@ function signAndFinalize(
   signer: SignerTxCreator,
   label: string,
   log: (msg: string) => void
-): Promise<{ events: DecodedEvent[] }> {
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const sub = tx.createSubmitAndWatch(signer, TX_OPTIONS).subscribe({
       next: (ev) => {
@@ -258,16 +258,15 @@ function signAndFinalize(
           log(`  ${label}: in block ${ev.block.hash}`);
         }
         if (ev.type !== 'finalized') return;
-        const events = ev.events;
         if (!ev.ok) {
           reject(new Error(`${label} failed: ${JSON.stringify(ev.dispatchError)}`));
         } else {
-          const inner = sudidError(events);
+          const inner = sudidError(ev.events);
           if (inner) {
             reject(new Error(`${label} failed (inner sudo call): ${inner}`));
           } else {
             log(`  ${label}: finalized in ${ev.block.hash}`);
-            resolve({ events });
+            resolve();
           }
         }
         sub.unsubscribe();
