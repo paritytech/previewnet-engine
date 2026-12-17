@@ -1,9 +1,9 @@
+import { websocketClass } from "./node18";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { blake2b256 } from "@polkadot-labs/hdkd-helpers";
 import type { NetworkInfo } from "./types/zombienet";
 import { runtimeUpgrade, httpFromWs } from "../../packages/cli/src/upgrade/upgrade";
-import { getWsProvider } from "polkadot-api/ws";
 import { signerFromUri } from "../../packages/cli/src/upgrade/signer";
 
 const SUCCESS = 1;
@@ -69,7 +69,7 @@ export async function run(
     // From dist/test-runtime-upgrade.js (post-bundle): __dirname = tests/scripts/dist
     const wasm = new Uint8Array(readFileSync(resolve(__dirname, WASM)));
     const upgrade = (blob: Uint8Array, extra: object = {}) =>
-      runtimeUpgrade({ provider: getWsProvider(wsUri), wsUrl: wsUri, wasm: blob, log, ...extra });
+      runtimeUpgrade({ wsUrl: wsUri, websocketClass, wasm: blob, log, ...extra });
 
     // 1. A non-sudo signer must be refused before anything is submitted.
     try {

@@ -1,3 +1,4 @@
+import "./node18";
 import type { NetworkInfo } from "./types/zombienet";
 import dgram from "node:dgram";
 import { createHash, createHmac, randomBytes } from "node:crypto";

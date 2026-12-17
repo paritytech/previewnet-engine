@@ -1,6 +1,7 @@
 import { Binary, createClient, type PolkadotClient } from "polkadot-api";
-import { getWsProvider } from "polkadot-api/ws";
+import type { people } from "@polkadot-api/descriptors";
 import type { NetworkInfo } from "./types/zombienet";
+import { wsProvider } from "./node18";
 import { SUCCESS, FAILURE, safeDisconnect, sleep } from "./utils";
 
 /**
@@ -44,7 +45,7 @@ export async function run(
       return FAILURE;
     }
     console.log(`[TEST] Checking network suffix on ${nodeName} (${nodeInfo.wsUri})`);
-    client = createClient(getWsProvider(nodeInfo.wsUri));
+    client = createClient(wsProvider(nodeInfo.wsUri));
 
     // The collator answers before it has metadata to answer *with*, so give the first
     // read a few tries rather than reporting a missing pallet that is merely not up yet.
