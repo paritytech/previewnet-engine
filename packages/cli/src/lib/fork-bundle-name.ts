@@ -19,3 +19,13 @@ export function forkBundleName(network: string): string {
 export function forkBundleAsset(network: string): string {
   return `${forkBundleName(network)}.tar.gz`;
 }
+
+/**
+ * The release assets that hold a network's bundle, in download order: the archive itself, or
+ * its numbered parts when it is over GitHub's 2 GiB asset limit. Empty when the release has neither.
+ */
+export function forkBundleAssets(network: string, published: string[]): string[] {
+  const asset = forkBundleAsset(network);
+  if (published.includes(asset)) return [asset];
+  return published.filter((name) => name.startsWith(`${asset}.part`)).sort();
+}

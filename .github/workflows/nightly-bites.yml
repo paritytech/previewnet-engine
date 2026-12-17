@@ -237,5 +237,13 @@ jobs:
               --target "$GITHUB_SHA" --prerelease \
               --title "Fork bundles (rolling)" --notes-file notes.md
           fi
-          gh release upload "$TAG" "${bundles[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          # GitHub rejects a release asset over 2 GiB, so a larger bundle goes up as numbered
+          # parts, which `ppn fork fetch-bundle` joins again (forkBundleAssets).
+          for f in "${bundles[@]}"; do
+            if [ "$(stat -c %s "$f")" -gt $((1900 * 1024 * 1024)) ]; then
+              split -b 1900M -d -a 2 "$f" "$f.part"
+              rm "$f"
+            fi
+          done
+          gh release upload "$TAG" bundles/fork-bundle* --repo "$GITHUB_REPOSITORY" --clobber
           echo "Published ${#bundles[@]} bundle(s) onto $TAG."

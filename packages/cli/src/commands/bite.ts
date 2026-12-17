@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { pipeline } from 'node:stream/promises';
 import {
   asHttp,
   loadCurrentNetwork,
@@ -30,7 +31,7 @@ import {
 import { blake2AsHex } from '@polkadot/util-crypto';
 import { githubToken, downloadUrl } from '../lib/github.js';
 import { extractTarGz, extractZip, withTempDir } from '../lib/archive.js';
-import { forkBundleName, forkBundleAsset } from '../lib/fork-bundle-name.js';
+import { forkBundleName, forkBundleAsset, forkBundleAssets } from '../lib/fork-bundle-name.js';
 import { resolveTopology, topologyFlags } from '../fork/topology.js';
 
 const REPO = repoRoot();
@@ -722,16 +723,25 @@ export async function fetchBundle(args: string[]): Promise<void> {
   const tmp = path.join(out, asset);
 
   const release = await fetchRelease(versions.PPN_REPO, tag, token);
-  if (!release.assets.some((a) => a.name === asset)) {
+  const parts = forkBundleAssets(net.name, release.assets.map((a) => a.name));
+  if (parts.length === 0) {
     throw new Error(
       `${versions.PPN_REPO}@${tag} carries no ${asset}\n` +
         `       The nightly bite has not produced one for ${net.name} yet, or it failed.\n` +
         `       Bite the source yourself instead: ppn start --fork ${net.name} --fresh-bite`
     );
   }
-  console.log(`Downloading ${asset} from ${versions.PPN_REPO}@${tag}`);
-  if (!(await downloadAsset(release, asset, tmp, token))) {
-    throw new Error(`download of ${asset} from ${versions.PPN_REPO}@${tag} failed`);
+  console.log(`Downloading ${parts.join(', ')} from ${versions.PPN_REPO}@${tag}`);
+  fs.rmSync(tmp, { force: true });
+  for (const part of parts) {
+    const partPath = parts.length === 1 ? tmp : path.join(out, part);
+    if (!(await downloadAsset(release, part, partPath, token))) {
+      throw new Error(`download of ${part} from ${versions.PPN_REPO}@${tag} failed`);
+    }
+    if (partPath !== tmp) {
+      await pipeline(fs.createReadStream(partPath), fs.createWriteStream(tmp, { flags: 'a' }));
+      fs.rmSync(partPath);
+    }
   }
   extractTarGz(tmp, out);
   fs.rmSync(tmp);
