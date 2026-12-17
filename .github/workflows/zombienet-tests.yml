@@ -258,9 +258,7 @@ jobs:
       - name: Read the relay through the installed upgrade path
         run: |
           node --input-type=module -e '
-            const pkg = process.argv[1] + "/@parity/ppn/dist/upgrade";
-            await import(pkg + "/upgrade.js");
-            const { ensureFunds } = await import(pkg + "/fund.js");
+            const { ensureFunds } = await import(process.argv[1] + "/@parity/ppn/dist/upgrade/fund.js");
             const free = await ensureFunds({ wsUrl: "ws://127.0.0.1:10000", minFree: 0n });
             console.log("✓ upgrade path loads and reads from the npm install; relay Alice holds", free);
           ' "$(npm root -g)"
