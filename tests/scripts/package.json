@@ -15,8 +15,8 @@
   },
   "dependencies": {
     "@noble/hashes": "^2.5.0",
-    "@polkadot-labs/hdkd": "^0.0.11",
-    "@polkadot-labs/hdkd-helpers": "^0.0.11",
+    "@polkadot-labs/hdkd": "^0.0.34",
+    "@polkadot-labs/hdkd-helpers": "^0.0.36",
     "polkadot-api": "^1.23.3",
     "verifiablejs": "^1.6.0"
   },
