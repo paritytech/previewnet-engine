@@ -1,10 +1,11 @@
+import "./node18";
 import type { NetworkInfo } from "./types/zombienet";
-import { wsProvider } from "./node18";
 import * as path from "node:path";
 import { sr25519CreateDerive } from "@polkadot-labs/hdkd";
 import { entropyToMiniSecret } from "@polkadot-labs/hdkd-helpers";
 import { blake2b } from "@noble/hashes/blake2.js";
 import { AccountId, Binary, createClient } from "polkadot-api";
+import { getWsProvider } from "polkadot-api/ws";
 import type { assetHub, people } from "@polkadot-api/descriptors";
 import { randomBytes } from "node:crypto";
 import { waitForDubReady } from "./dub-ready";
@@ -133,7 +134,7 @@ async function signingContext(wsUri: string): Promise<Uint8Array | null> {
 
 /** DotnsGateway's `SigningContext` constant on Asset Hub, which a reservation is signed in. */
 async function fetchDotnsSigningContext(wsUri: string): Promise<Uint8Array> {
-  const client = createClient(wsProvider(wsUri));
+  const client = createClient(getWsProvider(wsUri));
   try {
     const api = client.getUnsafeApi<typeof assetHub>();
     return Binary.fromHex(await api.constants.DotnsGateway.SigningContext());
@@ -154,7 +155,7 @@ function encodeScaleBytes(bytes: Uint8Array): Uint8Array {
 // search hit the chain does not back cannot pass. Waits for it to be finalized: the
 // indexer can serve a record a few blocks before it is finalized.
 async function finalizedConsumer(wsUri: string, address: string) {
-  const client = createClient(wsProvider(wsUri));
+  const client = createClient(getWsProvider(wsUri));
   try {
     const consumers = client.getUnsafeApi<typeof people>().query.Resources.Consumers;
     const deadline = Date.now() + FINALITY_TIMEOUT_MS;

@@ -1,5 +1,6 @@
-import { wsProvider } from "./node18";
+import "./node18";
 import { createClient, type PolkadotClient, type TypedApi } from "polkadot-api";
+import { getWsProvider } from "polkadot-api/ws";
 import {
   createDerive,
   sr25519,
@@ -96,7 +97,7 @@ export async function connectWithRetry<T extends ChainName>(
       console.log(
         `[CONNECT] Attempt ${attempt}/${maxRetries} to ${wsUri} (${chain})`
       );
-      const client = createClient(wsProvider(wsUri));
+      const client = createClient(getWsProvider(wsUri));
       const api = client.getTypedApi(CHAINS[chain]);
 
       // Wait for connection to be ready by fetching something

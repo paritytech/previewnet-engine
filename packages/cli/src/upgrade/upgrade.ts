@@ -24,7 +24,7 @@
 // reuse this module unchanged. Files, argv and secrets live in commands/upgrade.ts.
 
 import { Binary, createClient, type HexString, type Transaction } from 'polkadot-api';
-import { getWsProvider, type WebSocketClass } from 'polkadot-api/ws';
+import { getWsProvider } from 'polkadot-api/ws';
 import type { SignerTxCreator } from 'polkadot-api/tx-creator';
 import { blake2b256, ss58Decode } from '@polkadot-labs/hdkd-helpers';
 import { keyOf } from '../fork/codec.js';
@@ -180,8 +180,6 @@ export interface UpgradeOptions {
   wsUrl: string;
   /** Override for the HTTP JSON-RPC endpoint when it is not simply http(s)://<wsUrl>. */
   httpUrl?: string;
-  /** WebSocket implementation for runtimes without a global one, such as Node 18. */
-  websocketClass?: WebSocketClass;
   wasm: Uint8Array;
   /** Sudo signer; defaults to //Alice (sudo on every PPN chain, genesis and fork). */
   signer?: SignerTxCreator;
@@ -525,7 +523,7 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
 
   await waitForQuiescence(httpUrl, 20, 180_000, opts.pollMs ?? 2_000, log);
 
-  const client = createClient(getWsProvider(opts.wsUrl, { websocketClass: opts.websocketClass }));
+  const client = createClient(getWsProvider(opts.wsUrl));
   const api = client.getUnsafeApi();
   let clientAlive = true;
   const destroyClient = () => {
