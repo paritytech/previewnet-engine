@@ -8,7 +8,7 @@ import {
   DEV_MINI_SECRET,
   ss58Address,
 } from "@polkadot-labs/hdkd-helpers";
-import { getTxCreator } from "polkadot-api/tx-creator";
+import { getTxCreator, type SignerTxCreator } from "polkadot-api/tx-creator";
 import { bulletin, people, assetHub } from "@polkadot-api/descriptors";
 
 // Create a derive function for dev accounts
@@ -38,7 +38,7 @@ export type ChainName = keyof typeof CHAINS;
  * @param name - Dev account name (e.g., "Alice", "Bob")
  * @returns Transaction creator that signs as the dev account
  */
-export function getDevSigner(name: string) {
+export function getDevSigner(name: string): SignerTxCreator {
   const keyPair = devDerive(`//${name}`);
   return getTxCreator(keyPair.publicKey, "Sr25519", keyPair.sign);
 }
