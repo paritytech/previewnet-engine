@@ -16,7 +16,6 @@
 // Browser-clean like upgrade.ts: no node: imports, provider injected by the caller.
 
 import { createClient } from 'polkadot-api';
-import type { PolkadotSigner } from 'polkadot-api/signer';
 import { TX_OPTIONS } from './upgrade.js';
 import { signerFromUri, type SudoSigner } from './signer.js';
 
@@ -108,17 +107,15 @@ export async function ensureFunds(opts: EnsureFundsOptions): Promise<bigint> {
     const tx = api.tx.Balances.transfer_keep_alive({
       dest: { type: 'Id', value: address },
       value: topUp,
-    }) as unknown as {
-      signSubmitAndWatch: (s: PolkadotSigner, options?: object) => { subscribe: Function };
-    };
+    });
 
     await new Promise<void>((resolve, reject) => {
-      const sub = tx.signSubmitAndWatch(donor!.signer, TX_OPTIONS).subscribe({
-        next: (ev: { type: string; ok?: boolean; dispatchError?: unknown }) => {
+      const sub = tx.createSubmitAndWatch(donor!.signer, TX_OPTIONS).subscribe({
+        next: (ev) => {
           if (ev.type !== 'finalized') return;
           if (ev.ok) resolve();
           else reject(new Error(`top-up transfer failed: ${JSON.stringify(ev.dispatchError)}`));
-          (sub as { unsubscribe?: () => void }).unsubscribe?.();
+          sub.unsubscribe();
         },
         error: (err: Error) => reject(new Error(`top-up transfer failed: ${err.message}`)),
       });

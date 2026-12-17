@@ -24,8 +24,8 @@
 // caller. Files, argv and secrets live in scripts/runtime-upgrade.js; a later browser
 // bundle can reuse this module unchanged with the web WS provider.
 
-import { Binary, createClient } from 'polkadot-api';
-import type { PolkadotSigner } from 'polkadot-api/signer';
+import { Binary, createClient, type HexString, type Transaction } from 'polkadot-api';
+import type { SignerTxCreator } from 'polkadot-api/tx-creator';
 import { blake2b256, ss58Decode } from '@polkadot-labs/hdkd-helpers';
 import { keyOf } from '../fork/codec.js';
 import { signerFromUri } from './signer.js';
@@ -60,11 +60,11 @@ export function wasmFormat(bytes: Uint8Array): WasmFormat {
 export interface Strategy {
   label: string;
   /** Root call to wrap in sudo.sudo; null for the bare set_code fallback. */
-  authorize: { pallet: string; call: string; args: (hash: Binary) => Record<string, unknown> } | null;
+  authorize: { pallet: string; call: string; args: (hash: HexString) => Record<string, unknown> } | null;
   /** Plain signed call carrying the code; null for the bare set_code fallback. */
-  apply: { pallet: string; call: string; args: (code: Binary) => Record<string, unknown> } | null;
+  apply: { pallet: string; call: string; args: (code: Uint8Array) => Record<string, unknown> } | null;
   /** Root call to wrap in sudo.sudo_unchecked_weight; only for the set_code fallback. */
-  setCode: { pallet: string; call: string; args: (code: Binary) => Record<string, unknown> } | null;
+  setCode: { pallet: string; call: string; args: (code: Uint8Array) => Record<string, unknown> } | null;
 }
 
 /**
@@ -148,7 +148,7 @@ export function sudidError(events: readonly DecodedEvent[]): string | null {
  * bulletin that transfer is the flakiest call in the whole flow).
  */
 export async function alreadyInstalled(wsUrl: string, wasm: Uint8Array): Promise<boolean> {
-  const codeHash = Binary.fromBytes(blake2b256(wasm)).asHex();
+  const codeHash = Binary.toHex(blake2b256(wasm));
   const onChain = await rawRpc<string>(httpFromWs(wsUrl), 'state_getStorageHash', [CODE_KEY]);
   return onChain === codeHash;
 }
@@ -186,7 +186,7 @@ export interface UpgradeOptions {
   httpUrl?: string;
   wasm: Uint8Array;
   /** Sudo signer; defaults to //Alice (sudo on every PPN chain, genesis and fork). */
-  signer?: PolkadotSigner;
+  signer?: SignerTxCreator;
   /** Use the without-checks path so a blob without a spec_version bump can be applied. */
   allowSameSpec?: boolean;
   /** How long to wait for the upgrade to enact (parachains wait on the relay go-ahead). */
@@ -244,43 +244,25 @@ export const TX_OPTIONS = {
   },
 } as const;
 
-/** Fields PAPI's tx event stream is read through below. */
-interface TxEvent {
-  type: string;
-  found?: boolean;
-  ok?: boolean;
-  dispatchError?: unknown;
-  events?: DecodedEvent[];
-  block?: { hash: string };
-}
-
-/** The slice of a PAPI transaction this module touches. */
-interface SubmittableTx {
-  signSubmitAndWatch: (signer: PolkadotSigner, options?: object) => { subscribe: Function };
-  sign: (signer: PolkadotSigner, options?: object) => Promise<string>;
-  getEncodedData: () => Promise<unknown>;
-  decodedCall?: unknown;
-}
-
 /**
  * Sign, submit, and wait for finalization. Rejects on a failed extrinsic — including a
  * failed inner call of sudo.sudo, which the Sudid event carries. Only for transactions
  * that do NOT enact new code (see the module header); the authorize step qualifies.
  */
 function signAndFinalize(
-  tx: SubmittableTx,
-  signer: PolkadotSigner,
+  tx: Transaction,
+  signer: SignerTxCreator,
   label: string,
   log: (msg: string) => void
 ): Promise<{ events: DecodedEvent[] }> {
   return new Promise((resolve, reject) => {
-    const sub = tx.signSubmitAndWatch(signer, TX_OPTIONS).subscribe({
-      next: (ev: TxEvent) => {
-        if (ev.type === 'txBestBlocksState' && ev.found) {
-          log(`  ${label}: in block ${ev.block?.hash ?? ''}`);
+    const sub = tx.createSubmitAndWatch(signer, TX_OPTIONS).subscribe({
+      next: (ev) => {
+        if (ev.type === 'inBestBlock') {
+          log(`  ${label}: in block ${ev.block.hash}`);
         }
         if (ev.type !== 'finalized') return;
-        const events = ev.events ?? [];
+        const events = ev.events;
         if (!ev.ok) {
           reject(new Error(`${label} failed: ${JSON.stringify(ev.dispatchError)}`));
         } else {
@@ -288,11 +270,11 @@ function signAndFinalize(
           if (inner) {
             reject(new Error(`${label} failed (inner sudo call): ${inner}`));
           } else {
-            log(`  ${label}: finalized in ${ev.block?.hash ?? ''}`);
+            log(`  ${label}: finalized in ${ev.block.hash}`);
             resolve({ events });
           }
         }
-        sub.unsubscribe?.();
+        sub.unsubscribe();
       },
       error: (err: Error) => reject(new Error(`${label} failed: ${err.message}`)),
     });
@@ -320,7 +302,7 @@ async function submitRaw(
 
 /** Extrinsic hash as the node computes it: blake2-256 of the encoded bytes. */
 function txHash(extrinsicHex: string): string {
-  return Binary.fromBytes(blake2b256(Binary.fromHex(extrinsicHex).asBytes())).asHex();
+  return Binary.toHex(blake2b256(Binary.fromHex(extrinsicHex)));
 }
 
 /** The finalized head's number. */
@@ -541,8 +523,7 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
   if (format === 'raw') {
     log('warning: raw (uncompressed) wasm — releases normally ship compact-compressed blobs');
   }
-  const code = Binary.fromBytes(opts.wasm);
-  const codeHash = Binary.fromBytes(blake2b256(opts.wasm));
+  const codeHash = Binary.toHex(blake2b256(opts.wasm));
 
   await waitForQuiescence(httpUrl, 20, 180_000, opts.pollMs ?? 2_000, log);
 
@@ -567,7 +548,7 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
     );
     const { specName, specVersion: fromSpecVersion } = version;
     log(`connected to ${chainName} (${specName}/${fromSpecVersion}) at ${opts.wsUrl}`);
-    log(`code: ${opts.wasm.length} bytes (${format}), blake2-256 ${codeHash.asHex()}`);
+    log(`code: ${opts.wasm.length} bytes (${format}), blake2-256 ${codeHash}`);
 
     // Fail before submitting anything if the signer is not sudo — on the deployed
     // profile (PPN_PROFILE=deployable) Alice is stripped and PPN_SUDO_URI is required.
@@ -600,7 +581,7 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
     // scheduled upgrade sits in PendingValidationCode forever and blocks every future
     // upgrade. Verify the chain is healthy and report success instead.
     const onChainCodeHash = await rawRpc<string>(httpUrl, 'state_getStorageHash', [CODE_KEY]);
-    if (onChainCodeHash === codeHash.asHex()) {
+    if (onChainCodeHash === codeHash) {
       log('the chain already runs exactly this code — nothing to submit');
       destroyClient();
       const finalityBlocks = opts.finalityBlocks ?? 5;
@@ -618,31 +599,31 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
         fromSpecVersion,
         toSpecVersion: fromSpecVersion,
         strategy: 'already-installed',
-        codeHash: codeHash.asHex(),
+        codeHash,
       };
     }
 
     // First strategy whose calls exist in this runtime's metadata wins; existence is
     // probed by encoding, which is the same check submission would do.
     let strategy: Strategy | null = null;
-    let authorizeTx: SubmittableTx | null = null;
-    let applyTx: SubmittableTx | null = null;
-    let setCodeTx: SubmittableTx | null = null;
+    let authorizeTx: Transaction | null = null;
+    let applyTx: Transaction | null = null;
+    let setCodeTx: Transaction | null = null;
     for (const candidate of strategyCandidates(allowSameSpec)) {
       try {
         if (candidate.setCode) {
           const t = api.tx[candidate.setCode.pallet][candidate.setCode.call](
-            candidate.setCode.args(code)
-          ) as SubmittableTx;
+            candidate.setCode.args(opts.wasm)
+          );
           await t.getEncodedData();
           setCodeTx = t;
         } else {
           const a = api.tx[candidate.authorize!.pallet][candidate.authorize!.call](
             candidate.authorize!.args(codeHash)
-          ) as SubmittableTx;
+          );
           const p = api.tx[candidate.apply!.pallet][candidate.apply!.call](
-            candidate.apply!.args(code)
-          ) as SubmittableTx;
+            candidate.apply!.args(opts.wasm)
+          );
           await Promise.all([a.getEncodedData(), p.getEncodedData()]);
           authorizeTx = a;
           applyTx = p;
@@ -671,14 +652,14 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
     // runtime change leaks memory without bound (gigabytes per upgrade). Everything
     // from here on is raw HTTP RPC, which has no such state.
     let enactingLabel: string;
-    let enactingSigned: string;
+    let enactingSigned: Uint8Array;
     if (setCodeTx) {
       const sudoTx = api.tx.Sudo.sudo_unchecked_weight({
         call: setCodeTx.decodedCall,
         weight: { ref_time: 1n, proof_size: 0n },
-      }) as SubmittableTx;
+      });
       enactingLabel = `sudo(${strategy.label})`;
-      enactingSigned = await sudoTx.sign(signer, TX_OPTIONS);
+      enactingSigned = await sudoTx.create(signer, TX_OPTIONS);
     } else if (!hasSudo) {
       // No Sudo pallet, so `authorize_upgrade` — a root call — can never be made here. The
       // authorization has to be in state already, written during the bite (`ppn bite
@@ -687,24 +668,24 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
       // reports the authorization was never consumed.
       log(`${strategy.label}: no Sudo pallet — expecting an authorization seeded at bite time`);
       enactingLabel = `${strategy.apply!.pallet}.${strategy.apply!.call}`;
-      enactingSigned = await applyTx!.sign(signer, TX_OPTIONS);
+      enactingSigned = await applyTx!.create(signer, TX_OPTIONS);
     } else {
-      const sudoTx = api.tx.Sudo.sudo({ call: authorizeTx!.decodedCall }) as SubmittableTx;
+      const sudoTx = api.tx.Sudo.sudo({ call: authorizeTx!.decodedCall });
       await signAndFinalize(sudoTx, signer, `sudo(${strategy.label})`, log);
       // On the relay the apply enacts in its own block; on a parachain it only
       // schedules, and enactment arrives with the relay go-ahead a few blocks later.
       enactingLabel = `${strategy.apply!.pallet}.${strategy.apply!.call}`;
-      enactingSigned = await applyTx!.sign(signer, TX_OPTIONS);
+      enactingSigned = await applyTx!.create(signer, TX_OPTIONS);
     }
     destroyClient();
 
-    const pendingTx = await submitRaw(httpUrl, enactingSigned, enactingLabel, log);
+    const pendingTx = await submitRaw(httpUrl, Binary.toHex(enactingSigned), enactingLabel, log);
 
     await verifyUpgrade({
       httpUrl,
       pendingTx,
       startBlock,
-      targetCodeHash: codeHash.asHex(),
+      targetCodeHash: codeHash,
       authKey: strategy.authorize ? `0x${keyOf(strategy.authorize.pallet, 'AuthorizedUpgrade')}` : null,
       // The PVF pre-check has been observed to take anywhere from seconds to minutes
       // for the same network, so the enactment ceiling errs on the generous side.
@@ -722,7 +703,7 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
       fromSpecVersion,
       toSpecVersion: after.specVersion,
       strategy: strategy.label,
-      codeHash: codeHash.asHex(),
+      codeHash,
     };
   } finally {
     destroyClient();

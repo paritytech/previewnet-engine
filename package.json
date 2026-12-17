@@ -19,6 +19,13 @@
   "pnpm": {
     "overrides": {
       "deepmerge-ts@<8.0.0": "^8.0.0"
+    },
+    "packageExtensions": {
+      "@polkadot-api/json-rpc-provider-proxy@^0.4.1": {
+        "dependencies": {
+          "@polkadot-api/json-rpc-provider": "^0.2.0"
+        }
+      }
     }
   }
 }
