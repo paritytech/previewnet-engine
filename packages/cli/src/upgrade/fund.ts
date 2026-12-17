@@ -13,14 +13,12 @@
 // other dev account with 1M PAS, so a plain transfer_keep_alive from the first funded
 // donor settles it in one block, on the same chain, with keys everyone has.
 //
-// Browser-clean like upgrade.ts: no node: imports, provider injected by the caller.
+// Browser-clean like upgrade.ts: no node: imports.
 
 import { createClient } from 'polkadot-api';
-import type { PolkadotSigner } from 'polkadot-api/signer';
+import { getWsProvider } from 'polkadot-api/ws';
 import { TX_OPTIONS } from './upgrade.js';
 import { signerFromUri, type SudoSigner } from './signer.js';
-
-type Provider = Parameters<typeof createClient>[0];
 
 /**
  * Below this free balance the account cannot be trusted to pay upgrade fees: 1000 PAS.
@@ -52,7 +50,6 @@ export const DONOR_URIS = [
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface EnsureFundsOptions {
-  provider: Provider;
   wsUrl: string;
   /** The account that must be able to pay — the sudo signer. Defaults to //Alice. */
   sudo?: SudoSigner;
@@ -75,7 +72,7 @@ export async function ensureFunds(opts: EnsureFundsOptions): Promise<bigint> {
   const sudo = opts.sudo ?? signerFromUri('//Alice');
   const address = sudo.address();
 
-  const client = createClient(opts.provider);
+  const client = createClient(getWsProvider(opts.wsUrl));
   try {
     const api = client.getUnsafeApi();
     const free = async (who: string): Promise<bigint> => {
@@ -108,21 +105,14 @@ export async function ensureFunds(opts: EnsureFundsOptions): Promise<bigint> {
     const tx = api.tx.Balances.transfer_keep_alive({
       dest: { type: 'Id', value: address },
       value: topUp,
-    }) as unknown as {
-      signSubmitAndWatch: (s: PolkadotSigner, options?: object) => { subscribe: Function };
-    };
-
-    await new Promise<void>((resolve, reject) => {
-      const sub = tx.signSubmitAndWatch(donor!.signer, TX_OPTIONS).subscribe({
-        next: (ev: { type: string; ok?: boolean; dispatchError?: unknown }) => {
-          if (ev.type !== 'finalized') return;
-          if (ev.ok) resolve();
-          else reject(new Error(`top-up transfer failed: ${JSON.stringify(ev.dispatchError)}`));
-          (sub as { unsubscribe?: () => void }).unsubscribe?.();
-        },
-        error: (err: Error) => reject(new Error(`top-up transfer failed: ${err.message}`)),
-      });
     });
+
+    const result = await tx.createAndSubmit(donor.signer, TX_OPTIONS).catch((err: Error) => {
+      throw new Error(`top-up transfer failed: ${err.message}`);
+    });
+    if (!result.ok) {
+      throw new Error(`top-up transfer failed: ${JSON.stringify(result.dispatchError)}`);
+    }
 
     // Finalization already implies the balance moved; the poll only covers RPC lag.
     const deadline = Date.now() + (opts.timeoutMs ?? 60_000);

@@ -252,6 +252,17 @@ jobs:
             || { echo "ERROR: dashboard UI did not serve"; exit 1; }
           echo "✓ dashboard up: contract, provenance, UI"
 
+      # `ppn upgrade` loads polkadot-api from the installed package's own dependency tree, which
+      # a checkout never resolves. With minFree 0 ensureFunds connects, reads the account and
+      # returns without a transfer.
+      - name: Read the relay through the installed upgrade path
+        run: |
+          node --input-type=module -e '
+            const { ensureFunds } = await import(process.argv[1] + "/@parity/ppn/dist/upgrade/fund.js");
+            const free = await ensureFunds({ wsUrl: "ws://127.0.0.1:10000", minFree: 0n });
+            console.log("✓ upgrade path loads from the npm install, relay Alice free balance:", free);
+          ' "$(npm root -g)"
+
       # The fork path, from the same install. A full fork spawn would double this job, but the
       # bug class it has already produced — the generated config naming a launcher or binary at
       # a path that only exists in a checkout — is visible without spawning anything: generate

@@ -12,7 +12,7 @@ import {
   mnemonicToMiniSecret,
   ss58Address,
 } from '@polkadot-labs/hdkd-helpers';
-import { getPolkadotSigner, type PolkadotSigner } from 'polkadot-api/signer';
+import { getTxCreator, type SignerTxCreator } from 'polkadot-api/tx-creator';
 
 export interface ParsedSuri {
   /** Mnemonic phrase or 0x-prefixed 32-byte seed; '' means the dev phrase. */
@@ -41,7 +41,7 @@ export function splitSuri(uri: string): ParsedSuri {
 }
 
 export interface SudoSigner {
-  signer: PolkadotSigner;
+  signer: SignerTxCreator;
   publicKey: Uint8Array;
   address: (ss58Prefix?: number) => string;
 }
@@ -64,7 +64,7 @@ export function signerFromUri(uri: string): SudoSigner {
 
   const keyPair = createDerive({ seed, curve: sr25519, derive: sr25519Derive })(paths);
   return {
-    signer: getPolkadotSigner(keyPair.publicKey, 'Sr25519', keyPair.sign),
+    signer: getTxCreator(keyPair.publicKey, 'Sr25519', keyPair.sign),
     publicKey: keyPair.publicKey,
     address: (ss58Prefix = 42) => ss58Address(keyPair.publicKey, ss58Prefix),
   };

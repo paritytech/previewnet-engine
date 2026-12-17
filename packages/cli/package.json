@@ -18,7 +18,8 @@
     "postpack": "rm -rf scripts config zombienet-configs networks && rm -f LICENSE"
   },
   "dependencies": {
-    "@polkadot-labs/hdkd-helpers": "^0.0.11",
+    "@polkadot-api/json-rpc-provider": "0.2.0",
+    "@polkadot-labs/hdkd-helpers": "^0.0.36",
     "@polkadot/api": "^15.8.1",
     "@polkadot/keyring": "13.5.9",
     "@polkadot/types": "^15.10.2",
@@ -27,7 +28,7 @@
     "@parity/ppn-network-config": "workspace:*",
     "@parity/trinity-stack": "^0.2.0",
     "commander": "^15.0.0",
-    "polkadot-api": "^1.23.3",
+    "polkadot-api": "^3.3.2",
     "toml": "^5.0.1"
   },
   "devDependencies": {

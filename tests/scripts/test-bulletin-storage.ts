@@ -1,5 +1,4 @@
 import type { PolkadotClient } from "polkadot-api";
-import { Binary } from "polkadot-api";
 import type { NetworkInfo } from "./types/zombienet";
 import {
   SUCCESS,
@@ -137,7 +136,7 @@ export async function run(
       const sudoResult = await new Promise<{ success: boolean; error?: string }>((resolve) => {
         let resolved = false;
 
-        sudoTx.signSubmitAndWatch(aliceSigner).subscribe({
+        sudoTx.createSubmitAndWatch(aliceSigner).subscribe({
           next: (event) => {
             console.log(`[TEST] Sudo authorization status: ${event.type}`);
             if (event.type === "finalized") {
@@ -184,7 +183,7 @@ export async function run(
 
     try {
       const storeTx = api.tx.TransactionStorage.store({
-        data: Binary.fromBytes(testDataBytes),
+        data: testDataBytes,
       });
 
       // Sign and submit, waiting for finalization
@@ -195,17 +194,15 @@ export async function run(
       }>((resolve) => {
         let resolved = false;
 
-        storeTx.signSubmitAndWatch(aliceSigner).subscribe({
+        storeTx.createSubmitAndWatch(aliceSigner).subscribe({
           next: (event) => {
             console.log(`[TEST] Transaction status: ${event.type}`);
 
-            if (event.type === "txBestBlocksState") {
-              if (event.found) {
-                console.log(`[TEST] Found in block, ok: ${event.ok}`);
-                if (!event.ok && !resolved) {
-                  resolved = true;
-                  resolve({ success: false, error: formatDispatchError(event.dispatchError, "Transaction failed") });
-                }
+            if (event.type === "inBestBlock") {
+              console.log(`[TEST] Found in block, ok: ${event.ok}`);
+              if (!event.ok && !resolved) {
+                resolved = true;
+                resolve({ success: false, error: formatDispatchError(event.dispatchError, "Transaction failed") });
               }
             }
 
