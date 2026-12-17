@@ -150,11 +150,6 @@ function encodeScaleBytes(bytes: Uint8Array): Uint8Array {
   return cat(prefix, bytes);
 }
 
-interface Consumer {
-  lite_username: Uint8Array;
-  full_username?: Uint8Array;
-}
-
 // The account's consumer record on People Chain, which PeopleLite.attest writes, so a
 // search hit the chain does not back cannot pass. Waits for it to be finalized: the
 // indexer can serve a record a few blocks before it is finalized.
