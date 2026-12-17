@@ -17,9 +17,9 @@ import { dubToken } from "./dub-auth";
 // behaves identically against a genesis chain (no prior usernames) and a fork
 // (a few hundred inherited from production).
 //
-// Deliberately no import from ./utils — that pulls the papi descriptors, which
-// need codegen against the runtime WASM. Everything here is HTTP plus crypto, and
-// the chain reads go through the untyped API.
+// Deliberately no import from ./utils, which bundles the papi descriptors. Everything
+// here is HTTP plus crypto, and the chain reads go through the unsafe API, typed from
+// the descriptors at compile time only.
 
 const SUCCESS = 1 as const;
 const FAILURE = 0 as const;
@@ -161,10 +161,10 @@ interface Consumer {
 async function finalizedConsumer(wsUri: string, address: string) {
   const client = createClient(wsProvider(wsUri));
   try {
-    const consumers = client.getUnsafeApi().query.Resources.Consumers;
+    const consumers = client.getUnsafeApi<typeof people>().query.Resources.Consumers;
     const deadline = Date.now() + FINALITY_TIMEOUT_MS;
     for (;;) {
-      const consumer = (await consumers.getValue(address)) as Consumer | undefined;
+      const consumer = await consumers.getValue(address);
       if (consumer !== undefined || Date.now() >= deadline) return consumer;
       await sleep(POLL_MS);
     }

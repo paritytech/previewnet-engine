@@ -19,9 +19,8 @@ const EXPECTED = "testnet";
  * check honest against the chain's own metadata rather than a stale descriptor.
  */
 async function readSuffix(client: PolkadotClient): Promise<string> {
-  const api = client.getUnsafeApi();
-  const value = (await api.query.NetworkSuffix.NetworkSuffix.getValue()) as Uint8Array;
-  return Binary.toText(value);
+  const api = client.getUnsafeApi<typeof people>();
+  return Binary.toText(await api.query.NetworkSuffix.NetworkSuffix.getValue());
 }
 
 /**
