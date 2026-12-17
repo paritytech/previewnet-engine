@@ -1,5 +1,5 @@
 import { createClient, type PolkadotClient, type TypedApi } from "polkadot-api";
-import { getWsProvider } from "polkadot-api/ws-provider/node";
+import { getWsProvider } from "polkadot-api/ws";
 import {
   createDerive,
   sr25519,
@@ -7,8 +7,7 @@ import {
   DEV_MINI_SECRET,
   ss58Address,
 } from "@polkadot-labs/hdkd-helpers";
-import { getPolkadotSigner } from "polkadot-api/signer";
-import type { PolkadotSigner } from "polkadot-api/signer";
+import { getTxCreator } from "polkadot-api/tx-creator";
 import { bulletin, people, assetHub } from "@polkadot-api/descriptors";
 
 // Create a derive function for dev accounts
@@ -36,11 +35,11 @@ export type ChainName = keyof typeof CHAINS;
 /**
  * Create a dev account signer (Alice, Bob, etc.)
  * @param name - Dev account name (e.g., "Alice", "Bob")
- * @returns PolkadotSigner for the dev account
+ * @returns Transaction creator that signs as the dev account
  */
-export function getDevSigner(name: string): PolkadotSigner {
+export function getDevSigner(name: string) {
   const keyPair = devDerive(`//${name}`);
-  return getPolkadotSigner(keyPair.publicKey, "Sr25519", keyPair.sign);
+  return getTxCreator(keyPair.publicKey, "Sr25519", keyPair.sign);
 }
 
 /**

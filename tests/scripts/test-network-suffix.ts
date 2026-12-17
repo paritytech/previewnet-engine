@@ -1,5 +1,5 @@
-import { createClient, type PolkadotClient } from "polkadot-api";
-import { getWsProvider } from "polkadot-api/ws-provider/node";
+import { Binary, createClient, type PolkadotClient } from "polkadot-api";
+import { getWsProvider } from "polkadot-api/ws";
 import type { NetworkInfo } from "./types/zombienet";
 import { SUCCESS, FAILURE, safeDisconnect, sleep } from "./utils";
 
@@ -19,15 +19,8 @@ const EXPECTED = "testnet";
  */
 async function readSuffix(client: PolkadotClient): Promise<string> {
   const api = client.getUnsafeApi();
-  const value = await api.query.NetworkSuffix.NetworkSuffix.getValue();
-  // A BoundedVec<u8> decodes as Binary (or a byte array on older codecs).
-  const bytes: Uint8Array =
-    value instanceof Uint8Array
-      ? value
-      : typeof (value as { asBytes?: () => Uint8Array }).asBytes === "function"
-        ? (value as { asBytes: () => Uint8Array }).asBytes()
-        : Uint8Array.from(value as number[]);
-  return new TextDecoder().decode(bytes);
+  const value = (await api.query.NetworkSuffix.NetworkSuffix.getValue()) as Uint8Array;
+  return Binary.toText(value);
 }
 
 /**

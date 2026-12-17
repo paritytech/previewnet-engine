@@ -3,8 +3,8 @@ import * as path from "node:path";
 import { sr25519CreateDerive } from "@polkadot-labs/hdkd";
 import { entropyToMiniSecret } from "@polkadot-labs/hdkd-helpers";
 import { blake2b } from "@noble/hashes/blake2.js";
-import { AccountId, createClient, type Binary } from "polkadot-api";
-import { getWsProvider } from "polkadot-api/ws-provider/node";
+import { AccountId, Binary, createClient, type SizedHex } from "polkadot-api";
+import { getWsProvider } from "polkadot-api/ws";
 import { randomBytes } from "node:crypto";
 import { waitForDubReady } from "./dub-ready";
 import { dubToken } from "./dub-auth";
@@ -134,8 +134,8 @@ async function signingContext(wsUri: string): Promise<Uint8Array | null> {
 async function fetchDotnsSigningContext(wsUri: string): Promise<Uint8Array> {
   const client = createClient(getWsProvider(wsUri));
   try {
-    const context: Binary = await client.getUnsafeApi().constants.DotnsGateway.SigningContext();
-    return context.asBytes();
+    const context = (await client.getUnsafeApi().constants.DotnsGateway.SigningContext()) as SizedHex<32>;
+    return Binary.fromHex(context);
   } finally {
     client.destroy();
   }
@@ -149,19 +149,24 @@ function encodeScaleBytes(bytes: Uint8Array): Uint8Array {
   return cat(prefix, bytes);
 }
 
+interface Consumer {
+  lite_username: Uint8Array;
+  full_username?: Uint8Array;
+}
+
 // The account's consumer record on People Chain, which PeopleLite.attest writes, so a
 // search hit the chain does not back cannot pass. Waits for it to be finalized: the
 // indexer can serve a record a few blocks before it is finalized.
 async function finalizedConsumer(
   wsUri: string,
   address: string
-): Promise<{ lite_username: Binary; full_username?: Binary } | undefined> {
+): Promise<Consumer | undefined> {
   const client = createClient(getWsProvider(wsUri));
   try {
     const consumers = client.getUnsafeApi().query.Resources.Consumers;
     const deadline = Date.now() + FINALITY_TIMEOUT_MS;
     for (;;) {
-      const consumer = await consumers.getValue(address);
+      const consumer = (await consumers.getValue(address)) as Consumer | undefined;
       if (consumer !== undefined || Date.now() >= deadline) return consumer;
       await sleep(POLL_MS);
     }
@@ -336,10 +341,10 @@ export async function run(
         console.log(`[TEST] ok indexed: ${hit.username} -> ${hit.accountId} (${hit.status})`);
 
         const consumer = await finalizedConsumer(networkInfo.nodesByName[nodeName].wsUri, address);
-        const lite = consumer?.lite_username.asText();
+        const lite = consumer && Binary.toText(consumer.lite_username);
         if (lite !== hit.username || consumer?.full_username !== undefined) {
           console.error(
-            `[TEST] FAIL Resources.Consumers(${address}): lite ${lite}, full ${consumer?.full_username?.asText()}, want lite ${hit.username} and no full`
+            `[TEST] FAIL Resources.Consumers(${address}): lite ${lite}, full ${consumer?.full_username && Binary.toText(consumer.full_username)}, want lite ${hit.username} and no full`
           );
           return FAILURE;
         }
