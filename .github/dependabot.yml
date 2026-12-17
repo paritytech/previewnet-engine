@@ -13,7 +13,8 @@ updates:
         update-types:
           - version-update:semver-major
     # Groups take a dependency in the order listed. The polkadot-js packages are pinned to
-    # matching versions and polkadot-api releases against them, so they move in one PR.
+    # matching versions and polkadot-api releases against them, so they move in one PR. A major
+    # update stays out of every group: it comes as its own PR, to be migrated on its own.
     groups:
       polkadot:
         applies-to: version-updates
@@ -23,6 +24,9 @@ updates:
           - "@polkadot-api/*"
           - "@polkadot-labs/*"
           - "polkadot-api"
+        update-types:
+          - minor
+          - patch
       dependencies:
         applies-to: version-updates
         patterns:
