@@ -1,0 +1,44 @@
+version: 2
+updates:
+  # The root pnpm workspace covers packages/*; tests/scripts has its own npm lockfile.
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /tests/scripts
+    schedule:
+      interval: weekly
+    # @types/node stays on the Node.js major in .nvmrc.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+    # Groups take a dependency in the order listed. The polkadot-js packages are pinned to
+    # matching versions and polkadot-api releases against them, so they move in one PR.
+    groups:
+      polkadot:
+        applies-to: version-updates
+        patterns:
+          - "@parity/*"
+          - "@polkadot/*"
+          - "@polkadot-api/*"
+          - "@polkadot-labs/*"
+          - "polkadot-api"
+      dependencies:
+        applies-to: version-updates
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"
