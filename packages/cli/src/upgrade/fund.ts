@@ -13,13 +13,12 @@
 // other dev account with 1M PAS, so a plain transfer_keep_alive from the first funded
 // donor settles it in one block, on the same chain, with keys everyone has.
 //
-// Browser-clean like upgrade.ts: no node: imports, provider injected by the caller.
+// Browser-clean like upgrade.ts: no node: imports.
 
 import { createClient } from 'polkadot-api';
+import { getWsProvider } from 'polkadot-api/ws';
 import { TX_OPTIONS } from './upgrade.js';
 import { signerFromUri, type SudoSigner } from './signer.js';
-
-type Provider = Parameters<typeof createClient>[0];
 
 /**
  * Below this free balance the account cannot be trusted to pay upgrade fees: 1000 PAS.
@@ -51,7 +50,6 @@ export const DONOR_URIS = [
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface EnsureFundsOptions {
-  provider: Provider;
   wsUrl: string;
   /** The account that must be able to pay — the sudo signer. Defaults to //Alice. */
   sudo?: SudoSigner;
@@ -74,7 +72,7 @@ export async function ensureFunds(opts: EnsureFundsOptions): Promise<bigint> {
   const sudo = opts.sudo ?? signerFromUri('//Alice');
   const address = sudo.address();
 
-  const client = createClient(opts.provider);
+  const client = createClient(getWsProvider(opts.wsUrl));
   try {
     const api = client.getUnsafeApi();
     const free = async (who: string): Promise<bigint> => {

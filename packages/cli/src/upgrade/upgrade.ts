@@ -20,17 +20,15 @@
 //   does not serve. Raw `state_getStorageHash(':code')` needs none of that, and it *is*
 //   the blake2-256 of the code blob — the very hash the upgrade authorized.
 //
-// Deliberately browser-clean: no `node:` imports, no file IO, provider injected by the
-// caller. Files, argv and secrets live in scripts/runtime-upgrade.js; a later browser
-// bundle can reuse this module unchanged with the web WS provider.
+// Deliberately browser-clean: no `node:` imports and no file IO, so a browser bundle can
+// reuse this module unchanged. Files, argv and secrets live in commands/upgrade.ts.
 
 import { Binary, createClient, type HexString, type Transaction } from 'polkadot-api';
+import { getWsProvider, type WebSocketClass } from 'polkadot-api/ws';
 import type { SignerTxCreator } from 'polkadot-api/tx-creator';
 import { blake2b256, ss58Decode } from '@polkadot-labs/hdkd-helpers';
 import { keyOf } from '../fork/codec.js';
 import { signerFromUri } from './signer.js';
-
-type Provider = Parameters<typeof createClient>[0];
 
 /** The well-known ':code' storage key — where a chain keeps its runtime. */
 const CODE_KEY = '0x3a636f6465';
@@ -178,12 +176,12 @@ async function rawRpc<T>(httpUrl: string, method: string, params: unknown[] = []
 }
 
 export interface UpgradeOptions {
-  /** Connection to the target chain, e.g. wsProvider() from ./provider-node.js. */
-  provider: Provider;
-  /** The WS endpoint the provider points at; verification derives its HTTP URL from it. */
+  /** The chain's WS endpoint; verification derives its HTTP URL from it. */
   wsUrl: string;
   /** Override for the HTTP JSON-RPC endpoint when it is not simply http(s)://<wsUrl>. */
   httpUrl?: string;
+  /** WebSocket implementation for runtimes without a global one, such as Node 18. */
+  websocketClass?: WebSocketClass;
   wasm: Uint8Array;
   /** Sudo signer; defaults to //Alice (sudo on every PPN chain, genesis and fork). */
   signer?: SignerTxCreator;
@@ -510,7 +508,7 @@ async function verifyUpgrade(p: VerifyParams): Promise<{ enactedAt: number }> {
 }
 
 /**
- * Upgrade the runtime of the chain behind `provider` and verify it survived.
+ * Upgrade the runtime of the chain at `wsUrl` and verify it survived.
  * Resolves only once the new code is enacted and the chain has finalized
  * `finalityBlocks` more blocks; throws on anything less.
  */
@@ -527,7 +525,7 @@ export async function runtimeUpgrade(opts: UpgradeOptions): Promise<UpgradeResul
 
   await waitForQuiescence(httpUrl, 20, 180_000, opts.pollMs ?? 2_000, log);
 
-  const client = createClient(opts.provider);
+  const client = createClient(getWsProvider(opts.wsUrl, { websocketClass: opts.websocketClass }));
   const api = client.getUnsafeApi();
   let clientAlive = true;
   const destroyClient = () => {

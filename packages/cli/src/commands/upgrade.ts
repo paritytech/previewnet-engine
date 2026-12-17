@@ -13,7 +13,6 @@ import { alreadyInstalled } from '../upgrade/upgrade.js';
 import { localWsUrl, UPGRADE_CHAINS } from '../upgrade/chains.js';
 import { resolveSudoUri } from '../upgrade/sudo.js';
 import { signerFromUri } from '../upgrade/signer.js';
-import { getWsProvider } from 'polkadot-api/ws';
 import { secretsFile } from '../lib/secrets.js';
 import { forkBundleName } from '../lib/fork-bundle-name.js';
 import path from 'node:path';
@@ -95,7 +94,6 @@ export async function run(args: string[], opts: UpgradeOptions = {}): Promise<vo
   }
   if (!opts.skipFunding && !noOp) {
     await ensureFunds({
-      provider: getWsProvider(wsUrl),
       wsUrl,
       sudo: signerFromUri(sudoUri),
       log: console.log,
@@ -103,7 +101,6 @@ export async function run(args: string[], opts: UpgradeOptions = {}): Promise<vo
   }
 
   const result = await runtimeUpgrade({
-    provider: getWsProvider(wsUrl),
     wsUrl,
     wasm: new Uint8Array(wasm),
     signer: signerFromUri(sudoUri).signer,
