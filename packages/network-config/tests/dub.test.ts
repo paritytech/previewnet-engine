@@ -65,6 +65,24 @@ describe('dubServices', () => {
     );
   });
 
+  // A People runtime without ProofOfInk makes both invite-tickets roles refuse
+  // to start, and all-in-one with them whenever INVITE_TICKETS_DATABASE_URL is set.
+  it('runs no invite-tickets with the switch off', () => {
+    const services = dubServices(PORTS, undefined, undefined, [], 0, false);
+    assert.deepEqual(
+      services.map((s) => s.role),
+      ['all-in-one', 'device-attestation-chain-writer', 'registration-queue']
+    );
+    for (const svc of services) {
+      assert.equal(svc.env.INVITE_TICKETS_DATABASE_URL, undefined, svc.name);
+    }
+  });
+
+  it('mounts invite-tickets on all-in-one by default', () => {
+    const [api] = dubServices(PORTS);
+    assert.ok(api.env.INVITE_TICKETS_DATABASE_URL);
+  });
+
   // The reason this file exists. device-attestation-api and its chain writer do not
   // fail when PEOPLE_RPC_URL is unset; they default to the public Paseo
   // endpoint, which would point a signing writer at a public network. An

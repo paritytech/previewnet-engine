@@ -78,7 +78,8 @@
         "name": "eth-rpc",
         "release": "polkadot-sdk"
       }
-    }
+    },
+    "invite-tickets": false
   },
   "stack": {
     "tld": "dot"

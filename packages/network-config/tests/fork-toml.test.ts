@@ -500,6 +500,18 @@ describe('generateForkToml — non-previewnet bundles', () => {
     assert.match(polkadotToml(), /\{ name = "PEOPLE_SS58_PREFIX", value = "0" \}/);
   });
 
+  // Polkadot's People has no ProofOfInk, and DUB refuses to start invite-tickets there —
+  // all-in-one included, whenever it is handed INVITE_TICKETS_DATABASE_URL.
+  it('runs DUB without invite-tickets on a Polkadot fork', () => {
+    const toml = polkadotToml();
+    assert.ok(!toml.includes('name = "invite-tickets-pool"'));
+    assert.ok(!toml.includes('INVITE_TICKETS_DATABASE_URL'));
+    assert.ok(toml.includes('name = "dub-api"'));
+    // devnet's People has ProofOfInk, so there it runs.
+    assert.ok(devnetToml().includes('name = "invite-tickets-pool"'));
+    assert.ok(devnetToml().includes('INVITE_TICKETS_DATABASE_URL'));
+  });
+
   // Westend doesn't run any of the Individuality pallets, so the identity backend and the grants
   // that feed it would only fail on a Westend fork. eth-rpc serves Asset Hub there as anywhere.
   it("doesn't run the identity backend or the Individuality grants on a Westend fork", () => {
