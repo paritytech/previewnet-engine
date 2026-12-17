@@ -61,7 +61,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.json ./
 COPY packages/network-config/package.json packages/network-config/tsconfig.json ./packages/network-config/
 COPY packages/cli/package.json packages/cli/tsconfig.json ./packages/cli/
 COPY packages/dashboard-ui/package.json packages/dashboard-ui/tsconfig.json ./packages/dashboard-ui/
-RUN npm install -g pnpm@9 && pnpm install --frozen-lockfile
+RUN corepack enable && pnpm install --frozen-lockfile
 
 # Sources, then compile. This replaces an ad-hoc `npm install --no-save @polkadot/api`:
 # every runtime dependency now comes from the committed lockfile, at the version the
