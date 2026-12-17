@@ -31,6 +31,9 @@ importers:
       '@parity/trinity-stack':
         specifier: ^0.2.0
         version: 0.2.0
+      '@polkadot-api/json-rpc-provider':
+        specifier: 0.2.0
+        version: 0.2.0
       '@polkadot-labs/hdkd-helpers':
         specifier: ^0.0.36
         version: 0.0.36

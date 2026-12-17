@@ -18,6 +18,7 @@
     "postpack": "rm -rf scripts config zombienet-configs networks && rm -f LICENSE"
   },
   "dependencies": {
+    "@polkadot-api/json-rpc-provider": "0.2.0",
     "@polkadot-labs/hdkd-helpers": "^0.0.36",
     "@polkadot/api": "^15.8.1",
     "@polkadot/keyring": "13.5.9",
