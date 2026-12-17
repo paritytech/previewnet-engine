@@ -15,5 +15,10 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3"
   },
-  "packageManager": "pnpm@10.33.0"
+  "packageManager": "pnpm@10.33.0",
+  "pnpm": {
+    "overrides": {
+      "deepmerge-ts@<8.0.0": "^8.0.0"
+    }
+  }
 }

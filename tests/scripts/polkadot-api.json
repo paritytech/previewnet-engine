@@ -1,0 +1,18 @@
+{
+  "version": 0,
+  "descriptorPath": ".papi/descriptors",
+  "entries": {
+    "bulletin": {
+      "metadata": ".papi/metadata/bulletin.scale"
+    },
+    "people": {
+      "metadata": ".papi/metadata/people.scale"
+    },
+    "assetHub": {
+      "metadata": ".papi/metadata/assetHub.scale"
+    }
+  },
+  "options": {
+    "noDescriptorsPackage": true
+  }
+}
