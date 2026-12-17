@@ -107,17 +107,12 @@ export async function ensureFunds(opts: EnsureFundsOptions): Promise<bigint> {
       value: topUp,
     });
 
-    await new Promise<void>((resolve, reject) => {
-      const sub = tx.createSubmitAndWatch(donor!.signer, TX_OPTIONS).subscribe({
-        next: (ev) => {
-          if (ev.type !== 'finalized') return;
-          if (ev.ok) resolve();
-          else reject(new Error(`top-up transfer failed: ${JSON.stringify(ev.dispatchError)}`));
-          sub.unsubscribe();
-        },
-        error: (err: Error) => reject(new Error(`top-up transfer failed: ${err.message}`)),
-      });
+    const result = await tx.createAndSubmit(donor.signer, TX_OPTIONS).catch((err: Error) => {
+      throw new Error(`top-up transfer failed: ${err.message}`);
     });
+    if (!result.ok) {
+      throw new Error(`top-up transfer failed: ${JSON.stringify(result.dispatchError)}`);
+    }
 
     // Finalization already implies the balance moved; the poll only covers RPC lag.
     const deadline = Date.now() + (opts.timeoutMs ?? 60_000);
