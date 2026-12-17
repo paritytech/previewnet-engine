@@ -4,9 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-overrides:
-  deepmerge-ts@<8.0.0: ^8.0.0
-
 packageExtensionsChecksum: sha256-fuzfS7XZ3fBXjo9fqyGGnk0CH3TjrJxXkTEUNbYWWnY=
 
 importers:
