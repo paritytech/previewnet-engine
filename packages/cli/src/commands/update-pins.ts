@@ -1,0 +1,110 @@
+// `ppn update-pins`: move each release pin marked `"updates": "latest"` in networks/*.json to
+// the release GitHub marks latest, when that release carries every asset the network fetches
+// from it. See docs/RELEASES.md.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  loadDescriptorOnly,
+  networkBinaries,
+  repoRoot,
+  type NetworkDef,
+  type RuntimeRef,
+} from '@parity/ppn-network-config';
+import { fetchRelease, githubToken, type Release } from '../lib/github.js';
+import { PLATFORMS, binaryAssets } from '../lib/platform.js';
+
+export interface PinChange {
+  network: string;
+  key: string;
+  repo: string;
+  previous: string;
+  tag: string;
+}
+
+function runtimeAssets(net: NetworkDef, key: string): string[] {
+  if (!net.genesis) return [];
+  const runtimes = [net.relay.runtime, net.relay.fastRuntime, ...net.parachains.map((p) => p.runtime)];
+  return runtimes.filter((r): r is RuntimeRef => r?.release === key).map((r) => r.asset);
+}
+
+/** Every asset `ppn fetch` takes from `net.releases[key]` at `tag`, on every platform it supports. */
+export function requiredAssets(net: NetworkDef, key: string, tag: string): string[] {
+  const pin = net.releases[key];
+  const binaries = networkBinaries(net).filter((b) => b.repo === pin.repo && b.tag === pin.tag);
+  const assets = Object.values(PLATFORMS).flatMap((platform) =>
+    binaries.flatMap((binary) => binaryAssets(binary, tag, platform))
+  );
+  return [...new Set([...assets, ...runtimeAssets(net, key)])];
+}
+
+/** `text` with `releases[key].tag` set to `tag`, every other byte unchanged. */
+export function setPinTag(text: string, key: string, tag: string): string {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const entry = new RegExp(`("${escaped}"\\s*:\\s*\\{[^{}]*?"tag"\\s*:\\s*")[^"]*"`);
+  const updated = text.replace(entry, (_, head: string) => `${head}${tag}"`);
+  const expected = JSON.parse(text);
+  expected.releases[key].tag = tag;
+  if (!isDeepStrictEqual(JSON.parse(updated), expected)) {
+    throw new Error(`could not rewrite releases.${key}.tag in place`);
+  }
+  return updated;
+}
+
+/** A changeset summary: one line per release, with the networks that move to it. */
+export function changesetSummary(changes: PinChange[]): string {
+  const releases = new Map<string, { change: PinChange; networks: string[] }>();
+  for (const change of changes) {
+    const id = [change.key, change.repo, change.previous, change.tag].join(' ');
+    const entry = releases.get(id) ?? { change, networks: [] };
+    entry.networks.push(change.network);
+    releases.set(id, entry);
+  }
+  const lines = [...releases.values()].map(({ change, networks }) =>
+    `- ${change.key}: [\`${change.tag}\`](https://github.com/${change.repo}/releases/tag/${change.tag}), ` +
+      `was \`${change.previous}\` (${networks.join(', ')})`
+  );
+  return ['Pins that follow `latest` move to new upstream releases:', '', ...lines].join('\n');
+}
+
+export async function run(opts: { changeset?: string }): Promise<void> {
+  const token = githubToken();
+  const dir = path.join(repoRoot(), 'networks');
+  const latest = new Map<string, Release>();
+  const changes: PinChange[] = [];
+
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    const net = loadDescriptorOnly(file.slice(0, -'.json'.length));
+    const original = fs.readFileSync(path.join(dir, file), 'utf-8');
+    let text = original;
+    for (const [key, pin] of Object.entries(net.releases)) {
+      if (pin.updates !== 'latest') continue;
+      if (!latest.has(pin.repo)) {
+        // Runtime names pick the right release when the repo marks none latest, as in `ppn fetch`.
+        latest.set(pin.repo, await fetchRelease(pin.repo, 'latest', token, runtimeAssets(net, key)));
+      }
+      const release = latest.get(pin.repo)!;
+      if (release.tag === pin.tag) continue;
+      const absent = requiredAssets(net, key, release.tag).filter(
+        (asset) => !release.assets.some((a) => a.name === asset)
+      );
+      if (absent.length) {
+        console.log(`${net.name}: ${pin.repo}@${release.tag} lacks ${absent.join(', ')}; releases.${key} stays at ${pin.tag}`);
+        continue;
+      }
+      text = setPinTag(text, key, release.tag);
+      changes.push({ network: net.name, key, repo: pin.repo, previous: pin.tag, tag: release.tag });
+      console.log(`${net.name}: releases.${key} ${pin.tag} -> ${release.tag}`);
+    }
+    if (text !== original) fs.writeFileSync(path.join(dir, file), text);
+  }
+
+  if (changes.length === 0) {
+    console.log('Every pin is at its latest release.');
+    return;
+  }
+  if (opts.changeset) {
+    fs.writeFileSync(opts.changeset, `---\n"@parity/ppn": patch\n---\n\n${changesetSummary(changes)}\n`);
+  }
+}

@@ -1,0 +1,89 @@
+name: Update pins
+
+# Opens a PR that moves each release pin marked `"updates": "latest"` to the upstream release
+# GitHub marks latest, with a changeset, so the next release carries it. See docs/RELEASES.md.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-pins
+  cancel-in-progress: false
+
+jobs:
+  update-pins:
+    runs-on: ubuntu-latest
+    steps:
+      # CI doesn't run on a PR opened with GITHUB_TOKEN.
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+
+      - name: Build the workspace
+        run: make build
+
+      - name: Update the pins
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md"
+
+      # One branch per set of target releases: a PR a maintainer closed is not opened again
+      # until an upstream release moves again, and a newer set closes the PR it replaces.
+      - name: Open the PR
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- networks; then
+            echo "Every pin is at its latest release."
+            exit 0
+          fi
+          id=$(git diff -- networks | sha256sum | cut -c1-12)
+          branch="update-pins/$id"
+          if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[0].number // empty')" ]; then
+            echo "$branch already has a PR."
+            exit 0
+          fi
+
+          mv "$RUNNER_TEMP/changeset.md" ".changeset/update-pins-$id.md"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add networks ".changeset/update-pins-$id.md"
+          git commit -m 'Update upstream pins'
+          git push --force origin "$branch"
+
+          {
+            echo "Moves the pins marked \`\"updates\": \"latest\"\` to the upstream releases GitHub marks latest. The changeset in this PR is the release note; edit it, or its bump level, when the new releases change what users see."
+            echo
+            tail -n +5 ".changeset/update-pins-$id.md"
+          } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --base main --head "$branch" --title 'Update upstream pins' --body-file "$RUNNER_TEMP/body.md")
+          echo "Opened $url"
+
+          gh pr list --state open --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"update-pins/\")) | select(.headRefName != \"$branch\") | .number" \
+            | while read -r superseded; do
+                gh pr close "$superseded" --comment "Superseded by $url" --delete-branch
+              done
