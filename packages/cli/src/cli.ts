@@ -597,6 +597,38 @@ export function buildProgram(): Command {
     });
 
   program
+    .command('lock')
+    .summary('lock every upstream release to its assets\' sha256')
+    .description(
+      'Write config/release.lock.json: every GitHub release the descriptors and\n' +
+        'config/versions.env pin, with the sha256 of each asset. `ppn fetch` checks its\n' +
+        'downloads against it. See docs/RELEASES.md.'
+    )
+    .action(async () => {
+      const { run } = await import('./commands/lock.js');
+      await run();
+    });
+
+  program
+    .command('update-pins')
+    .summary('move pins marked "updates": "latest" to the latest upstream release')
+    .option('--changeset <file>', 'write a changeset describing the moves to this file')
+    .action(async (opts: { changeset?: string }) => {
+      const { run } = await import('./commands/update-pins.js');
+      await run(opts);
+    });
+
+  program
+    .command('release-notes')
+    .argument('<version>', 'the version whose CHANGELOG entries to print')
+    .summary('print the GitHub release notes for a version')
+    .option('--previous-lock <file>', 'the previous release\'s release.lock.json, to list the pins that changed')
+    .action(async (version: string, opts: { previousLock?: string }) => {
+      const { run } = await import('./commands/release-notes.js');
+      run(version, opts);
+    });
+
+  program
     .command('genesis-toml')
     .summary('print the zombienet config for a genesis network')
     .description('Regenerate zombienet-configs/local-dev.toml. Committed, so CI checks it for drift.')
