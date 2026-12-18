@@ -52,7 +52,8 @@ jobs:
           fi
 
       # CI doesn't run on a PR opened with GITHUB_TOKEN. The App token is created after the
-      # build, so code from the dependency tree never has access to it.
+      # build, so code from the dependency tree never has access to it. `workflows` lets the
+      # force-push move a branch left by a failed run onto a main whose workflow files changed.
       - name: Generate GitHub App token
         id: app-token
         if: steps.update.outputs.id != ''
@@ -62,6 +63,7 @@ jobs:
           private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          permission-workflows: write
 
       # A newer set of moves closes the PR it replaces.
       - name: Open the PR
