@@ -73,6 +73,7 @@ export async function run(opts: { changeset?: string }): Promise<void> {
   const dir = path.join(repoRoot(), 'networks');
   const latest = new Map<string, Release>();
   const changes: PinChange[] = [];
+  let held = 0;
 
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     const net = loadDescriptorOnly(file.slice(0, -'.json'.length));
@@ -91,6 +92,7 @@ export async function run(opts: { changeset?: string }): Promise<void> {
       );
       if (absent.length) {
         console.log(`${net.name}: ${pin.repo}@${release.tag} lacks ${absent.join(', ')}; releases.${key} stays at ${pin.tag}`);
+        held++;
         continue;
       }
       text = setPinTag(text, key, release.tag);
@@ -101,7 +103,7 @@ export async function run(opts: { changeset?: string }): Promise<void> {
   }
 
   if (changes.length === 0) {
-    console.log('Every pin is at its latest release.');
+    console.log(held ? `No pin moved; ${held} stay behind a partially published release.` : 'Every pin is at its latest release.');
     return;
   }
   if (opts.changeset) {

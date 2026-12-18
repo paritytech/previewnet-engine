@@ -1,7 +1,8 @@
 name: Update pins
 
 # Opens a PR that moves each release pin marked `"updates": "latest"` to the upstream release
-# GitHub marks latest, with a changeset, so the next release carries it. See docs/RELEASES.md.
+# GitHub marks latest, with the release lock and a changeset, so the next release carries it.
+# See docs/RELEASES.md.
 on:
   schedule:
     - cron: '0 6 * * *'
@@ -18,19 +19,9 @@ jobs:
   update-pins:
     runs-on: ubuntu-latest
     steps:
-      # CI doesn't run on a PR opened with GITHUB_TOKEN.
-      - name: Generate GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
       - uses: actions/checkout@v7
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -43,47 +34,64 @@ jobs:
       - name: Build the workspace
         run: make build
 
-      - name: Update the pins
+      - name: Update the pins and the lock
+        id: update
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md"
-
-      # One branch per set of target releases: a PR a maintainer closed is not opened again
-      # until an upstream release moves again, and a newer set closes the PR it replaces.
-      - name: Open the PR
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           set -euo pipefail
-          if git diff --quiet -- networks; then
-            echo "Every pin is at its latest release."
-            exit 0
+          node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md"
+          if [ -f "$RUNNER_TEMP/changeset.md" ]; then
+            node bin/ppn.mjs lock
+            # The moves decide the branch, so an unrelated edit on main doesn't reopen a PR
+            # a maintainer closed for the same moves.
+            echo "id=$(sha256sum "$RUNNER_TEMP/changeset.md" | cut -c1-12)" >> "$GITHUB_OUTPUT"
           fi
-          id=$(git diff -- networks | sha256sum | cut -c1-12)
-          branch="update-pins/$id"
-          if [ -n "$(gh pr list --head "$branch" --state all --json number --jq '.[0].number // empty')" ]; then
-            echo "$branch already has a PR."
+
+      # CI doesn't run on a PR opened with GITHUB_TOKEN. The App token is created only now,
+      # after the build ran the dependency tree.
+      - name: Generate GitHub App token
+        id: app-token
+        if: steps.update.outputs.id != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # A newer set of moves closes the PR it replaces.
+      - name: Open the PR
+        if: steps.update.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: update-pins/${{ steps.update.outputs.id }}
+          CHANGESET: .changeset/update-pins-${{ steps.update.outputs.id }}.md
+        run: |
+          set -euo pipefail
+          if [ -n "$(gh pr list --head "$BRANCH" --state all --json number --jq '.[0].number // empty')" ]; then
+            echo "$BRANCH already has a PR."
             exit 0
           fi
 
-          mv "$RUNNER_TEMP/changeset.md" ".changeset/update-pins-$id.md"
+          mv "$RUNNER_TEMP/changeset.md" "$CHANGESET"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git switch -c "$branch"
-          git add networks ".changeset/update-pins-$id.md"
+          git switch -c "$BRANCH"
+          git add networks config/release.lock.json "$CHANGESET"
           git commit -m 'Update upstream pins'
-          git push --force origin "$branch"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
 
           {
             echo "Moves the pins marked \`\"updates\": \"latest\"\` to the upstream releases GitHub marks latest. The changeset in this PR is the release note; edit it, or its bump level, when the new releases change what users see."
             echo
-            tail -n +5 ".changeset/update-pins-$id.md"
+            tail -n +5 "$CHANGESET"
           } > "$RUNNER_TEMP/body.md"
-          url=$(gh pr create --base main --head "$branch" --title 'Update upstream pins' --body-file "$RUNNER_TEMP/body.md")
+          url=$(gh pr create --base main --head "$BRANCH" --title 'Update upstream pins' --body-file "$RUNNER_TEMP/body.md")
           echo "Opened $url"
 
           gh pr list --state open --json number,headRefName \
-            --jq ".[] | select(.headRefName | startswith(\"update-pins/\")) | select(.headRefName != \"$branch\") | .number" \
+            --jq ".[] | select(.headRefName | startswith(\"update-pins/\")) | select(.headRefName != \"$BRANCH\") | .number" \
             | while read -r superseded; do
                 gh pr close "$superseded" --comment "Superseded by $url" --delete-branch
               done

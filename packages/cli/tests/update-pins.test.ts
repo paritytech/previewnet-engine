@@ -6,18 +6,28 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import { loadDescriptorOnly, repoRoot } from '@parity/ppn-network-config';
+import { loadDescriptorOnly } from '@parity/ppn-network-config';
 import { changesetSummary, requiredAssets, setPinTag } from '../src/commands/update-pins.js';
 
+// Hand-formatted the way descriptors are: JSON.stringify would reflow the inline array and the note.
+const DESCRIPTOR = `{
+  "releases": {
+    "polkadot-sdk": { "repo": "org/sdk", "tag": "w50", "updates": "latest" },
+    "individuality": {
+      "repo": "org/individuality",
+      "_note": "kept as written",
+      "tag": "v1.0.0",
+      "updates": "latest"
+    }
+  },
+  "validators": ["alice", "bob"]
+}
+`;
+
 describe('setPinTag', () => {
-  it('changes only the tag line of the pin, in a descriptor JSON.stringify would reformat', () => {
-    const text = fs.readFileSync(path.join(repoRoot(), 'networks', 'previewnet.json'), 'utf-8');
-    const updated = setPinTag(text, 'individuality', 'v9.9.9');
-    const changed = updated.split('\n').filter((line, i) => line !== text.split('\n')[i]);
-    assert.deepEqual(changed, ['      "tag": "v9.9.9",']);
-    assert.equal(JSON.parse(updated).releases['polkadot-sdk'].tag, JSON.parse(text).releases['polkadot-sdk'].tag);
+  it('changes only the tag of the named pin, in a descriptor JSON.stringify would reformat', () => {
+    assert.equal(setPinTag(DESCRIPTOR, 'polkadot-sdk', 'w51'), DESCRIPTOR.replace('"tag": "w50"', '"tag": "w51"'));
+    assert.equal(setPinTag(DESCRIPTOR, 'individuality', 'v1.1.0'), DESCRIPTOR.replace('"tag": "v1.0.0"', '"tag": "v1.1.0"'));
   });
 
   it('fails rather than writing a pin it cannot find', () => {
