@@ -305,8 +305,8 @@ export function buildProgram(): Command {
     .summary('which ppn this is, and where it came from')
     .description(
       'The version, how it was installed, and the roots it resolved — what a bug report needs\n' +
-        'and what `--version` alone cannot say, since a checkout carries the placeholder the\n' +
-        'release rewrites at publish.'
+        'and what `--version` alone cannot say, since a checkout carries the last release\'s\n' +
+        'version.'
     )
     .option('--json', 'machine-readable output')
     .action(async (opts: { json?: boolean }) => {
@@ -594,6 +594,42 @@ export function buildProgram(): Command {
     .action(async (opts: { version: string; out?: string }) => {
       const { run } = await import('./commands/dist.js');
       await run([], { version: opts.version, out: opts.out });
+    });
+
+  program
+    .command('lock')
+    .summary('lock every upstream release to its assets\' sha256')
+    .description(
+      'Write config/release.lock.json: every GitHub release the descriptors and\n' +
+        'config/versions.env pin, with the sha256 of each asset. `ppn fetch` checks its\n' +
+        'downloads against it. See docs/RELEASES.md.'
+    )
+    .option('--check', 'fail when the committed lock does not match the pins, without network access')
+    .option('--refresh <repo@tag...>', 'hash these releases again instead of reusing their locked hashes')
+    .action(async (opts: { check?: boolean; refresh?: string[] }) => {
+      const { run } = await import('./commands/lock.js');
+      await run(opts);
+    });
+
+  program
+    .command('update-pins')
+    .summary('move pins marked "updates": "latest" to the latest upstream release')
+    .option('--changeset <file>', 'write the changeset, which lists the moved pins, to this file')
+    .option('--moves <file>', 'write the moves, one line per upstream release, to this file')
+    .action(async (opts: { changeset?: string; moves?: string }) => {
+      const { run } = await import('./commands/update-pins.js');
+      await run(opts);
+    });
+
+  program
+    .command('release-notes')
+    .argument('<version>', 'the version whose CHANGELOG entries to print')
+    .summary('print the GitHub release notes for a version')
+    .option('--since <version>', 'the previous release, whose CHANGELOG entries and older ones are left out')
+    .option('--previous-lock <file>', 'the previous release\'s release.lock.json, to list the pins that changed')
+    .action(async (version: string, opts: { since?: string; previousLock?: string }) => {
+      const { run } = await import('./commands/release-notes.js');
+      run(version, opts);
     });
 
   program

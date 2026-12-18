@@ -1,0 +1,103 @@
+name: Update pins
+
+# Opens a PR that moves each release pin marked `"updates": "latest"` to the upstream release
+# GitHub marks latest, with the release lock and a changeset, so the next release carries it.
+# See docs/RELEASES.md.
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-pins
+  cancel-in-progress: false
+
+jobs:
+  update-pins:
+    runs-on: ubuntu-latest
+    # The App credentials are secrets of this environment, which only main can use.
+    environment: main
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+
+      - name: Build the workspace
+        run: make build
+
+      - name: Update the pins and the lock
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md" --moves "$RUNNER_TEMP/moves.md"
+          if [ -f "$RUNNER_TEMP/moves.md" ]; then
+            # Only the moved releases get new hashes; the others stay as locked.
+            node bin/ppn.mjs lock
+            # The moves decide the branch, so an unrelated edit on main doesn't reopen a PR
+            # a maintainer closed for the same moves.
+            echo "id=$(sha256sum "$RUNNER_TEMP/moves.md" | cut -c1-12)" >> "$GITHUB_OUTPUT"
+          fi
+
+      # CI doesn't run on a PR opened with GITHUB_TOKEN. The App token is created after the
+      # build, so code from the dependency tree never has access to it. `workflows` lets the
+      # force-push move a branch left by a failed run onto a main whose workflow files changed.
+      - name: Generate GitHub App token
+        id: app-token
+        if: steps.update.outputs.id != ''
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      # A newer set of moves closes the PR it replaces.
+      - name: Open the PR
+        if: steps.update.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: update-pins/${{ steps.update.outputs.id }}
+          CHANGESET: .changeset/update-pins-${{ steps.update.outputs.id }}.md
+        run: |
+          set -euo pipefail
+          existing=$(gh pr list --head "$BRANCH" --state all --json number --jq 'length')
+          if [ "$existing" != 0 ]; then
+            echo "$BRANCH already has a PR."
+            exit 0
+          fi
+
+          mv "$RUNNER_TEMP/changeset.md" "$CHANGESET"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git add networks config/release.lock.json "$CHANGESET"
+          git commit -m 'Update upstream pins'
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
+
+          {
+            echo "Moves the pins marked \`\"updates\": \"latest\"\` to the upstream releases GitHub marks latest. The changeset in this PR is the release note; edit it, or its bump level, when the new releases change what users see"
+            echo
+            cat "$RUNNER_TEMP/moves.md"
+          } > "$RUNNER_TEMP/body.md"
+          url=$(gh pr create --base main --head "$BRANCH" --title 'Update upstream pins' --body-file "$RUNNER_TEMP/body.md")
+          echo "Opened $url"
+
+          gh pr list --state open --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"update-pins/\")) | select(.headRefName != \"$BRANCH\") | .number" \
+            | while read -r superseded; do
+                gh pr close "$superseded" --comment "Superseded by $url" --delete-branch
+              done

@@ -1,0 +1,54 @@
+name: Changeset
+
+# Fails a PR that changes what a release ships without adding a changeset, or that adds one
+# changesets can't read. See docs/RELEASES.md.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changeset:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The Version Packages PR consumes the changesets, and Dependabot can't write one.
+      - name: Require a changeset
+        id: require
+        if: github.head_ref != 'changeset-release/main' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          added=$(git diff --name-only --diff-filter=A "$BASE"...HEAD -- '.changeset/*.md' ':!.changeset/README.md')
+          echo "added=$([ -n "$added" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          shipped=$(git diff --name-only "$BASE"...HEAD -- . \
+            ':!.github' ':!.changeset' ':!docs' ':!tests' ':!packages/*/tests/*' ':!*.md' \
+            ':!.gitignore' ':!.dependency-cruiser.json')
+          if [ -n "$shipped" ] && [ -z "$added" ]; then
+            echo "::error::This PR changes what a release ships but adds no changeset. Add one with \`pnpm changeset\`, or \`pnpm changeset --empty\` when the change needs no release note. See docs/RELEASES.md"
+            echo "$shipped"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.require.outputs.added == 'true'
+        with:
+          node-version-file: .nvmrc
+
+      - uses: pnpm/action-setup@v6
+        if: steps.require.outputs.added == 'true'
+        with:
+          package_json_file: package.json
+
+      - name: Read the changesets
+        if: steps.require.outputs.added == 'true'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm changeset status --since "$BASE"

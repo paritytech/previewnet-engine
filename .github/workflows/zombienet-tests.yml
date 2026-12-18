@@ -43,8 +43,7 @@ jobs:
   # that would have failed fails here instead, on the PR, where it is cheap to fix.
   # See release.yml's `publish` input.
   release-dry-run:
-    # Pull requests only: a release is a deliberate dispatch, so there is nothing on main for
-    # this to get ahead of.
+    # Pull requests only: on main, release.yml runs for real when the Version Packages PR merges.
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/release.yml
     with:
@@ -78,6 +77,10 @@ jobs:
             exit 1
           fi
           echo "✓ local-dev.toml is up to date"
+
+      # A pin moved without `ppn lock` leaves the lock describing other releases.
+      - name: Check the release lock matches the pins
+        run: node bin/ppn.mjs lock --check
 
       # The genesis patcher's rules — profiles, dev-account stripping, storage-provider
       # protection, u128 precision — are unit-tested in @parity/ppn-network-config. This

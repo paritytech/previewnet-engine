@@ -2,11 +2,10 @@
 //
 // Four shapes install it, and which one you are on is the half of a bug report the version
 // number alone does not carry. A dist tarball has `.ppn-dist.json`: the release it was cut
-// for, the commit behind it, when it was built. An npm install has the version CI stamped
-// into package.json at publish. A checkout has neither — the version there is the placeholder
-// the release rewrites, so the commit is the only honest answer. The Docker image has the
-// version the release stamps into package.json, but no .git or dist manifest, so its Dockerfile
-// sets `PPN_INSTALL`.
+// for, the commit behind it, when it was built. An npm install has the version in its
+// package.json. A checkout has the version of the last release plus whatever merged since, so
+// the commit is the only honest answer. The Docker image has its package.json version, but no
+// .git or dist manifest, so its Dockerfile sets `PPN_INSTALL`.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +24,7 @@ export interface DistManifest {
 }
 
 export interface VersionInfo {
-  /** The published version. In a checkout it is the unreleased placeholder — read `commit`. */
+  /** The published version. In a checkout it is the last release's version, so read `commit`. */
   version: string;
   install: Install;
   /**

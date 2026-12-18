@@ -61,8 +61,7 @@ describe('packageVersion', () => {
 
   it('reaches into packages/cli in a checkout, past the private workspace root', () => {
     const root = tmpdir();
-    // The root package.json is `ppn`, private, and carries a version of its own — which is
-    // exactly the one that must not be reported.
+    // The root package.json is `ppn` and private; a version there must not be reported.
     write(path.join(root, 'package.json'), { name: 'ppn', version: '9.9.9', private: true });
     write(path.join(root, 'packages', 'cli', 'package.json'), { name: '@parity/ppn', version: '1.2.3' });
     assert.equal(packageVersion(root), '1.2.3');
@@ -99,7 +98,7 @@ describe('formatVersion', () => {
     assert.equal(line, 'ppn 1.2.3 (dist, commit abc1234, built 2026-09-18)');
   });
 
-  it('names the commit in a checkout, where the version is a placeholder', () => {
+  it('shows the commit in a checkout, where the version is the last release\'s', () => {
     const line = formatVersion({ ...base, install: 'checkout', commit: '7907a3b' }).split('\n')[0];
     assert.equal(line, 'ppn 1.2.3 (checkout, commit 7907a3b)');
   });

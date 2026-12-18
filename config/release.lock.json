@@ -1,0 +1,387 @@
+{
+  "networks": {
+    "devnet": {
+      "polkadot-sdk": {
+        "repo": "paritytech/release-automation",
+        "tag": "polkadot-weekly2026w50-rc1"
+      },
+      "bite.doppelganger": {
+        "repo": "paritytech/doppelganger-wrapper",
+        "tag": "v0.2.1"
+      }
+    },
+    "kusama": {
+      "polkadot-sdk": {
+        "repo": "paritytech/release-automation",
+        "tag": "polkadot-weekly2026w50-rc1"
+      },
+      "bite.doppelganger": {
+        "repo": "paritytech/doppelganger-wrapper",
+        "tag": "v0.2.3"
+      }
+    },
+    "paseo-next-v2": {
+      "polkadot-sdk": {
+        "repo": "paritytech/release-automation",
+        "tag": "polkadot-weekly2026w50-rc1"
+      },
+      "bite.doppelganger": {
+        "repo": "paritytech/doppelganger-wrapper",
+        "tag": "v0.2.1"
+      }
+    },
+    "polkadot": {
+      "polkadot-sdk": {
+        "repo": "paritytech/release-automation",
+        "tag": "polkadot-weekly2026w50-rc1"
+      },
+      "bite.doppelganger": {
+        "repo": "paritytech/doppelganger-wrapper",
+        "tag": "v0.2.3"
+      }
+    },
+    "previewnet": {
+      "polkadot-sdk": {
+        "repo": "paritytech/release-automation",
+        "tag": "polkadot-weekly2026w50-rc1"
+      },
+      "individuality": {
+        "repo": "paritytech/individuality-community",
+        "tag": "v0.3.7"
+      },
+      "paseo-runtimes": {
+        "repo": "paseo-network/runtimes",
+        "tag": "v2.4.4"
+      },
+      "bulletin": {
+        "repo": "paritytech/polkadot-bulletin-chain",
+        "tag": "v0.0.30-paseo"
+      },
+      "web3-storage": {
+        "repo": "paritytech/web3-storage",
+        "tag": "v0.5.3-paseo"
+      },
+      "web3-storage-provider": {
+        "repo": "paritytech/web3-storage",
+        "tag": "v0.5.3-provider"
+      },
+      "bite.doppelganger": {
+        "repo": "paritytech/doppelganger-wrapper",
+        "tag": "v0.2.1"
+      }
+    },
+    "westend": {
+      "polkadot-sdk": {
+        "repo": "paritytech/release-automation",
+        "tag": "polkadot-weekly2026w50-rc1"
+      },
+      "bite.doppelganger": {
+        "repo": "paritytech/doppelganger-wrapper",
+        "tag": "v0.2.3"
+      }
+    }
+  },
+  "toolchain": {
+    "zombienet": {
+      "repo": "paritytech/zombienet-sdk",
+      "tag": "v0.4.15"
+    },
+    "kubo": {
+      "repo": "ipfs/kubo",
+      "tag": "v0.39.0"
+    },
+    "dub": {
+      "repo": "paritytech/device-uniqueness-backend-community",
+      "tag": "v0.12.0"
+    },
+    "postgres": {
+      "repo": "theseus-rs/postgresql-binaries",
+      "tag": "16.14.0"
+    },
+    "dotns": {
+      "repo": "paritytech/dotns",
+      "tag": "v2.0.1"
+    },
+    "design-families": {
+      "repo": "paritytech/proof-of-ink-design-families",
+      "tag": "v0.1.0"
+    }
+  },
+  "assets": {
+    "paritytech/release-automation@polkadot-weekly2026w50-rc1": {
+      "asset-hub-westend_runtime-v1026003.compact.compressed.wasm": "913f50cc2234d0d41c8242345947c522a0740e902ea7821eab6b9b43e3dcdbc9",
+      "bridge-hub-westend_runtime-v1026002.compact.compressed.wasm": "e3ec729a3e5367a3f33b4fbcacbfd12f07df8bc87ee5862e0bf9f43de289c846",
+      "chain-spec-builder": "6ab6a0eca5a6ebb3efaf92a0600bb01ffabe94ac2d273c235e8052f33f3a0985",
+      "chain-spec-builder-aarch64-apple-darwin": "620913c3f86747d5c51b4679d9c0da84c2bb3165db725da37781880d29b43440",
+      "chain-spec-builder-aarch64-apple-darwin.sha256": "d421fa0524caedeafe6684e4cfb500c7ad30bc9ab501ae42ab44abf376e7c858",
+      "chain-spec-builder-aarch64-unknown-linux-gnu": "d719ed04703b8a1fec2a362edcd04b7ade4d91fd05cfd3b810a81120e08723e5",
+      "chain-spec-builder-aarch64-unknown-linux-gnu.sha256": "810026bf53c895cd7ff0fa83b840ef8731ffdb0b238f8094234f2a80fbc61e52",
+      "chain-spec-builder.sha256": "62b6fd0aa741e9bb05c79231a073b3da291da4a085a72b6f60ac968e501c45cf",
+      "collectives-westend_runtime-v1026002.compact.compressed.wasm": "45f35ce8d40dd80954c34a76530a56e3f687ef6d77b1d2e4d3836774c3b2530f",
+      "coretime-westend_runtime-v1026002.compact.compressed.wasm": "450bc65d462d43309932cf4358d4918feb25e04249b7e965d6e57c1f2fe4780e",
+      "eth-rpc": "245cc98e856704d5097df2ca8ec2f7f9abd96cd013f6cacad21ebeaf1347f344",
+      "eth-rpc-aarch64-apple-darwin": "9af26681069d653c24466b0531232ea5be42962f41289b83cf3b0b09f5d2bb30",
+      "eth-rpc-aarch64-apple-darwin.sha256": "63ff820e18c4226c1fb7313fcb2e21bb4926318b61d9bba482a68c79bdff6b6c",
+      "eth-rpc-aarch64-unknown-linux-gnu": "6525b44ee30037368973a93519e1bc25f47f9a31bf4d6880ffa5a8e3d5a22c66",
+      "eth-rpc-aarch64-unknown-linux-gnu.sha256": "cfed09d2b12e5cbb1906f3ce947827ce6b6ce7969eb4b721efdb35ee25f2b6c9",
+      "eth-rpc.sha256": "1a3de66aadddfd7740611792aa1df5efd98d65ebcfa30c7aecd06a83dfe7629f",
+      "frame-omni-bencher": "b010c1b43bfed456bed5bf92c8d30571953462a9e853c49e125b1ee49774de4a",
+      "frame-omni-bencher-aarch64-apple-darwin": "a762fab52afc7db935debd5c41f206c02b866592c033df994dae9c17042b5ef0",
+      "frame-omni-bencher-aarch64-apple-darwin.sha256": "53c1cdb5fd0203071964ff65d7762946e9372cb9e226e5348a8fa311173aa2b6",
+      "frame-omni-bencher-aarch64-unknown-linux-gnu": "f5429f1b2eda4a787cbeef154f6c32daa7d0b193c31344d77c43db583f5d1a23",
+      "frame-omni-bencher-aarch64-unknown-linux-gnu.sha256": "80994fa0ef7e48053bbe3ea32a4219cd1d35bb28d09813e7e525da7343a63769",
+      "frame-omni-bencher.sha256": "5157391d72aeae207cd7ea576013ee9e76b7455feca89676aece965542f1970a",
+      "glutton-westend_runtime-v1026002.compact.compressed.wasm": "2497056e564496bc0e574c67a077db1a60acc3f7aeb2f4da3153e4ce0e34f074",
+      "people-westend_runtime-v1026002.compact.compressed.wasm": "5cf7e5338ee232f4a5683e1d3228fa8bb920bcaec464a38ad594c0055ad145fa",
+      "polkadot": "1545c27dbbc764123043cb2f767a001157edf9d2e80a6fe30b635bfef141d63b",
+      "polkadot-aarch64-apple-darwin": "d6c1c9fdaa7f290001298b7540917f8906ba4b0c77f68345e05d6ab47646d32b",
+      "polkadot-aarch64-apple-darwin.sha256": "1c549cbfef5839a9b4aa16f4005cb46d221ef787845bdefec6843e4226fa6844",
+      "polkadot-aarch64-unknown-linux-gnu": "7a0c81cc7b2732c3c2acf593030078ec9a3a075f03e98d123896239abe77fe07",
+      "polkadot-aarch64-unknown-linux-gnu.sha256": "51ff37ccdc021f51481b4bf5c87daca853efd7b855a746b3c2e19abe167f66a1",
+      "polkadot-execute-worker": "a8e2a81acf05f695abe44d668129db5fe17b30f6290ff5f70a5efe4f4bccf6fc",
+      "polkadot-execute-worker-aarch64-apple-darwin": "45d50d1faf54ebbcea82ba4e186c24dc0dca8a47f317f7f65103674317efcd5d",
+      "polkadot-execute-worker-aarch64-apple-darwin.sha256": "230650e070c425c72af153a6878c8d2b75097176c395adc92d6bf62c5cc6af04",
+      "polkadot-execute-worker-aarch64-unknown-linux-gnu": "3d39781a1b5695eb5f61b67db2d0bf798937096e0584e64cb9f0c85035cee1c1",
+      "polkadot-execute-worker-aarch64-unknown-linux-gnu.sha256": "b629df7e3569c57df2b573379eb5016561e806defb6490fc9a915c5ac606ecb0",
+      "polkadot-execute-worker.sha256": "1ae649c7f7ecd10825cd440031718931519be1d6e59e621aac04516d261f7c82",
+      "polkadot-omni-node": "d14d3bb8c531b79a8a4cb585b8a911b8434e67076eb3fec820430a2eee532285",
+      "polkadot-omni-node-aarch64-apple-darwin": "a4ce79c5b5f24ce358a13adedba8dcfe6dc69560e05b6a3dcea86eab422121d8",
+      "polkadot-omni-node-aarch64-apple-darwin.sha256": "7759862e9589d7766e3388a471c5d38daa40885346d6f1ebc9ec62974b2d4cfa",
+      "polkadot-omni-node-aarch64-unknown-linux-gnu": "0256651e2d8642fc893c3cc43e58944a737bcfb9a8a6db2884bb9a60543aabaa",
+      "polkadot-omni-node-aarch64-unknown-linux-gnu.sha256": "255b15938476c37f74474c68f167520c9380bd0310665dccaa56f6baf4073ba2",
+      "polkadot-omni-node.sha256": "32ac633a418f99019dfc545d3a3d55c9c6c70c09f9ac0c06cf8bc72d111a15af",
+      "polkadot-parachain": "f8326d37a9d2aaebb44ab43a6763f15edcea2259e23abc69e0b4943d032d6f38",
+      "polkadot-parachain-aarch64-apple-darwin": "ce967ad23a22075847178f66cdba6d5eb6b4d86022f74fbb76b9777071c83df1",
+      "polkadot-parachain-aarch64-apple-darwin.sha256": "9b3371fa0cdfbf94339920276e947d6af885090905f6bdfbbf65345f31d5165f",
+      "polkadot-parachain-aarch64-unknown-linux-gnu": "98ea9497ac207b6a7807677c491891c679d87273404e6ade83799f24817b8286",
+      "polkadot-parachain-aarch64-unknown-linux-gnu.sha256": "3e4b60b11f78c79f1999f7dbfc3b75aa95e765ad5c3ffcb42f308426c49da1dd",
+      "polkadot-parachain.sha256": "2f5374dad1d4ed92a78c8b6799388ef7a02b7ed2c6bf8e4f8f12808227ef1363",
+      "polkadot-prepare-worker": "44332e90c1ff1e558a595bc9bd7a3b4563fd421adbb863acccb8e8b1a83ff6c5",
+      "polkadot-prepare-worker-aarch64-apple-darwin": "8f8c0efbf7faada3243a6e2ae288c7dc84411223f6840640b51eb71c94fb15cd",
+      "polkadot-prepare-worker-aarch64-apple-darwin.sha256": "5d2353ff51efc0e82009c3684934fc52331cc7bef1fe9374a251f8b3d9424437",
+      "polkadot-prepare-worker-aarch64-unknown-linux-gnu": "9a256987bd1894dd2d9874b18da8caa1dd44917106e5448e122b5f7740e097d1",
+      "polkadot-prepare-worker-aarch64-unknown-linux-gnu.sha256": "b4965405ef0bdd31487ade980793c6517398c96cfe7e93640f6b09e2d9fd0795",
+      "polkadot-prepare-worker.sha256": "4af0a8cf44bce36f7677bb38baa2a470d883f2804704c1e9cf197df8ea46d981",
+      "polkadot.sha256": "4ff2255e85e04f9e4c796db4bc917f420b46e6d2e08418a005bcde4ba0348181",
+      "subkey": "8faf7bdfa41a2b0167d70ba1f610cb477e0438dc037a201c9c9e90d1faf5199d",
+      "subkey-aarch64-apple-darwin": "d7f3c19f69df232581f2002c5536e692b666622ecfa8d3a8901003389617398c",
+      "subkey-aarch64-apple-darwin.sha256": "88be596714bd004160342bda65ad7d0242999df65dfba00a9806230622ee9133",
+      "subkey-aarch64-unknown-linux-gnu": "d76d8df694dd1eddb12fb605356ce39aedc055a455bfad851afe17fcee3fe66d",
+      "subkey-aarch64-unknown-linux-gnu.sha256": "f3c47ec33008337869cd50fdf270c3c8486af776eac2bde313242f3606d4bfd6",
+      "subkey.sha256": "a2be9c13aa326a14b25e196b3c6921963427cc1718ad914386d733a504e91ea3",
+      "substrate-node": "76d952d4e860b8aac9af903a8a3e7a6ade2f1924045b6cc06f5e235ae98bf405",
+      "substrate-node-aarch64-apple-darwin": "40130707aae88f0ecb189e843abadd175c62c6ee977840580e3d83a58ad80f5e",
+      "substrate-node-aarch64-apple-darwin.sha256": "468367e9be5e9b54341618a78ad718ca5c4f27f189559c05553232bdd0044895",
+      "substrate-node-aarch64-unknown-linux-gnu": "b5c0215101638854ce2f045786df930f15458a03ea8d828dc62f2f10e0a4c49a",
+      "substrate-node-aarch64-unknown-linux-gnu.sha256": "d114ad7dfcb2317c22532900d46d7af3a55d20f76952f17b5c49b5155abd77cb",
+      "substrate-node.sha256": "e4d40bca0ef696e117402a100b400218c3c6ab760a66d86557afd9af6e25f109",
+      "westend_runtime-v1026002.compact.compressed.wasm": "778aaf0cecdd70239035700bc3f80a0cbe0699359fcdb9527dc68d740f2e9703"
+    },
+    "paritytech/doppelganger-wrapper@v0.2.1": {
+      "checksums.txt": "7731e7e07c821e359fb3729383e62c29839ade65d38016be7b75ecb53daa57cf",
+      "doppelganger": "07b5b1c4501d6e8803f48402ecfe82c2c82ca621c92fd888b4a9d77f8ce5f072",
+      "doppelganger-macos-arm64": "662b5a05a2d348194ca12590114d7bdab370eab7b2294fe77d24aea7e1827909",
+      "doppelganger-parachain": "4660ca31e2256a2b958c6325602e5ec28d1d72fc75123861007350462d615e3f",
+      "doppelganger-parachain-macos-arm64": "050ad81465e13827ce80d5bf230d3aa57cf332afbc8262dedb7c2aaf9309b7ec",
+      "polkadot-execute-worker": "d24346bc93db44a032291f6e95dd422249190dccbff997a1648fae372ab44213",
+      "polkadot-execute-worker-macos-arm64": "e35c08fc5c0db2bb1aa71505abfd99b41c74eefe7ffbece9095e34700ad92f84",
+      "polkadot-prepare-worker": "873edc3cfb0c76a81fc76c3e2c0c8fd549e7cfcd5bd514b70da18f33e5d3b8f3",
+      "polkadot-prepare-worker-macos-arm64": "5edfe561560ca4926356a1164118c3939965143a20c5d94588f9af898a6c7757"
+    },
+    "paritytech/doppelganger-wrapper@v0.2.3": {
+      "checksums.txt": "394d83d1f6955a782a70f4ee21b573f430bd9e0048185f4c66a7d8cc7fea1920",
+      "doppelganger": "984b11a12ea3ecc8c66445485c4884c9549c1140290389fcbf1378455631e1c0",
+      "doppelganger-macos-arm64": "493d55c8d1a66142d7370e5341974de9d32af5dded079c47600d95c7dc8c2cdf",
+      "doppelganger-parachain": "26540c7f547125c72edc5335d729a8cedc68891beb4bd773127e1c2db109475b",
+      "doppelganger-parachain-macos-arm64": "7f20e11d67cf930156388ca62ca9904d0428bae2e6fa6fc9e9fcf2576c9a9f4f",
+      "polkadot-execute-worker": "b8493876c85914b91131b517b496f35062decca165a2a6a9d4e0dee1ec0aaef7",
+      "polkadot-execute-worker-macos-arm64": "bccee0251359602132bf3095a2869c38e2b08d8d695ecff9032ed19cceb54689",
+      "polkadot-prepare-worker": "0148b13f55eeb67689347f0e850562f5c206bba82d3229398b7c121a72f0bd5b",
+      "polkadot-prepare-worker-macos-arm64": "b57b9409fc2860d4c5e8571f810ff6cbfd1cefff5bbc052a5f8d6a0383c06f00"
+    },
+    "paritytech/individuality-community@v0.3.7": {
+      "next_asset_hub_paseo_runtime.compact.compressed.wasm": "ad0c9d5d09d03a07a64e19439fbd6d771438b147d138238419d53c503d21c6a7",
+      "next_people_paseo_runtime.compact.compressed.wasm": "5a8d6d74ceb774d71181a43d1ecfa72fadf7c7cdfde178091af6b5f0b7219ad1",
+      "next-asset-hub-paseo_srtool_output.json": "dd55af1e17ef91ca2830af994394e8f4fda14c2d0fdf990619e7738d08c11439",
+      "next-people-paseo_srtool_output.json": "2d2b0e8de0762cbceb8986bd1ff43773f5f12c04d4cde3b5a9fc1c93501551ef"
+    },
+    "paseo-network/runtimes@v2.4.4": {
+      "asset-hub-paseo_runtime.compressed.wasm": "1b9f1149278db142fd7289ff6d9a5c5a8d4700c2f82ffd7f3ea3b2dc0695f6db",
+      "asset-hub-paseo-srtool-digest.json": "aa5f7b414a0ba1a0ae4ba744eb7da602e560a263c2e58dfc1d754d8fadae1b84",
+      "bulletin-paseo_runtime.compressed.wasm": "0818d5e180fc51ba004b0d58c07f12b3302bfd63ab79846052936bc137a9f59a",
+      "bulletin-paseo-srtool-digest.json": "20b1b2c441b318667ef9cc21ac7478c041c12ef51632ec3429e8d24f7a8d1f4c",
+      "paseo_fast_runtime.compressed.wasm": "7f90a7efd15aec0089b3fd418dc4b09ea1ac0855a4f9dd438089f1ca1cfe340b",
+      "paseo_fast-srtool-digest.json": "e39f9c5038b74e41d0c46a43d611a4e1c0593630923d935657a602eaf83af469",
+      "paseo_runtime.compressed.wasm": "660359ff5b1201f27ab24d87c5c6a9c5d4739d17858f7a57145e80cc07f4efe7",
+      "paseo-dev.json": "6fb61550b7e3cbfadeae04e81a90449efb9f556185257c215254df98416af99e",
+      "paseo-local.json": "ff56281f58cffc01672021ed9f2e2c228d6410c4f73755acf6e026a4bfaa1417",
+      "paseo-srtool-digest.json": "2a7ba9690785e626aaeae35222488ce9cbbd909767e8a3c9d2cde4c018036110",
+      "people-paseo_runtime.compressed.wasm": "07850aaa4f9bdb48e30f5738092910806e075ec00f6ad3aad5d103d935cb845d",
+      "people-paseo-srtool-digest.json": "33e205a5158a101ad9d6d371640f21ef479f15b730e68fc32a0c0c569811ff27"
+    },
+    "paritytech/polkadot-bulletin-chain@v0.0.30-paseo": {
+      "bulletin_paseo_runtime.compact.compressed.wasm": "bd6acd529551e3d67524bd1fd0672498101ff2ea5880d5dd9875409d96c10290"
+    },
+    "paritytech/web3-storage@v0.5.3-paseo": {
+      "storage_paseo_runtime.compact.compressed.wasm": "6dc4a2d79aca258e783d2fae12e6af81956ffaf8476bc997c1677edee26f11d1"
+    },
+    "paritytech/web3-storage@v0.5.3-provider": {
+      "storage-provider-node-v0.5.3-provider-aarch64-apple-darwin.tar.gz": "ee59513500a38726f84c33352a83b20ead12aef0f539e7426547cf9910a16371",
+      "storage-provider-node-v0.5.3-provider-aarch64-apple-darwin.tar.gz.sha256": "e89f07d4fe574b8342d83be87f994f990263b2df89f3bad9547e08ca144e2297",
+      "storage-provider-node-v0.5.3-provider-x86_64-unknown-linux-gnu.tar.gz": "5ba9064547a5dd1b2dd17b326518659384f078609a1d20580f1fa7c3a6c1a82d",
+      "storage-provider-node-v0.5.3-provider-x86_64-unknown-linux-gnu.tar.gz.sha256": "9da2701578645a760e9d049ee2597212ecfbb81af69e98202139a4ecc089a1be"
+    },
+    "paritytech/zombienet-sdk@v0.4.15": {
+      "checksums.txt": "ef15d40ccb134ca556a68a660e7f174bb20f58864bd41569107b90fd8ee853cc",
+      "zombie-cli-aarch64-apple-darwin": "e8524d4c6440064b478d8e74b45a2aafa28833afb7c32380bf8cf3c538ac8287",
+      "zombie-cli-x86_64-unknown-linux-gnu": "1a28e8bc184fefda182f197c5ec196913bafedfef1c51d1dbe3cf5721712c8f4",
+      "zombie-cli-x86_64-unknown-linux-musl": "7c48d8b955d9d7c9dd92ea4b66fdb946c2f64096079f8921f39d8cc0694cf3d2"
+    },
+    "ipfs/kubo@v0.39.0": {
+      "kubo_v0.39.0_darwin-amd64.tar.gz": "3be21c868e8c7468202c8b9046b887197a9c6f6c3f7b02e8959c6e643ac4ad99",
+      "kubo_v0.39.0_darwin-amd64.tar.gz.cid": "e53a139cbcacd7c475f7e4f7510959604da2edbf9618fdc864712d74829110c2",
+      "kubo_v0.39.0_darwin-amd64.tar.gz.sha512": "7861ae40355477c6a4b831388147c7c2e4a3e48c8d01d1b920ba22c39dca74db",
+      "kubo_v0.39.0_darwin-arm64.tar.gz": "00da535ad5502d023e32e44bfec1646450985f870f90f5c7a2a0bacc7940c31e",
+      "kubo_v0.39.0_darwin-arm64.tar.gz.cid": "e4a68742bc0769770750edeabfef692d8f98e589333317c05d091f46efa60979",
+      "kubo_v0.39.0_darwin-arm64.tar.gz.sha512": "97174c3640d5f170bcc0bf21a08a955f995c3d2767844b2afc400bc860dc483b",
+      "kubo_v0.39.0_freebsd-amd64.tar.gz": "9ef201dcdfbde682b510cf88dd40800f7bd88205555703c7c41e1833efb0bc38",
+      "kubo_v0.39.0_freebsd-amd64.tar.gz.cid": "615cfeba32262f9436937e720781c5f6ebd36c04cd4b29b4e554c72e2eceffc3",
+      "kubo_v0.39.0_freebsd-amd64.tar.gz.sha512": "a7d176f1f16375e68a0f958347fd8200e08a7cd3d1f174175ab0936ebac0ab14",
+      "kubo_v0.39.0_linux-amd64.tar.gz": "80b0242fb39adfb34c1d9aef78837e37d4230278fd06d470e65046dcaa99a051",
+      "kubo_v0.39.0_linux-amd64.tar.gz.cid": "d6717042010ecb751ba1be99c1097434b585910c7a84c3e49cd72269078b07e1",
+      "kubo_v0.39.0_linux-amd64.tar.gz.sha512": "b7c0fbcb04c1212d6bd11f3d5dcc5c48ab309eb76d08085323e3e5f94b246d3c",
+      "kubo_v0.39.0_linux-arm64.tar.gz": "9b32a3a499a02cc574b0397da9c5a8dc3e8b1ab7109a8bb9c97aec7037d373b9",
+      "kubo_v0.39.0_linux-arm64.tar.gz.cid": "fa7ef9496aa7a244c5791368b60d559dcf8f31e494a92363a100f218905f4141",
+      "kubo_v0.39.0_linux-arm64.tar.gz.sha512": "4a960e7f6bb40747447035891eb2dc8121eb1d588ea74899d8cc1cd4f9a9301f",
+      "kubo_v0.39.0_linux-riscv64.tar.gz": "de96570bb134d404e4b5e57c3b4bbbcde7d16bcbb2c2a07620562148b9a3d623",
+      "kubo_v0.39.0_linux-riscv64.tar.gz.cid": "c5be7bda5bf863f5abed90cf1d6bd02ffcb71786c6b0a1dbcca3d7929133432a",
+      "kubo_v0.39.0_linux-riscv64.tar.gz.sha512": "f8c33be49dd09e48a85f208be6299504dd99a479be7ac03382bafd315a39dda9",
+      "kubo_v0.39.0_openbsd-amd64.tar.gz": "7cd9d703794b0f3530e6f89e8d1a16fcfee6f044f78c003c3f326b70cbb84680",
+      "kubo_v0.39.0_openbsd-amd64.tar.gz.cid": "e3ebc8269e9eef3a2ea3e4556b8e59805fe078b4b709a8e885900b530436e4c3",
+      "kubo_v0.39.0_openbsd-amd64.tar.gz.sha512": "063a2e25805848c7505177423651400b46f88ffc712a07c4405156c2ae879857",
+      "kubo_v0.39.0_windows-amd64.zip": "5743ac292e762f69d4cb150268c513fbcdf04c6c4840aee16309cbbe27957826",
+      "kubo_v0.39.0_windows-amd64.zip.cid": "4ceeb21ea77902bc532c55d0f643bc337bb0d7f50e8606c19c48d72ae68123bd",
+      "kubo_v0.39.0_windows-amd64.zip.sha512": "31145e101f97ff2844593f967322c6f17163bf7ae68fad15193ac75d0e7a3111",
+      "kubo_v0.39.0_windows-arm64.zip": "201baa531e679b28fe4023e21874db645bce515cbbf992db1a154ba43a192a92",
+      "kubo_v0.39.0_windows-arm64.zip.cid": "945910c3f00c964d0ea48eca91132c5d09e0a78a8820e14e3710d637808f8c29",
+      "kubo_v0.39.0_windows-arm64.zip.sha512": "f2cf1439ada60e3af65977ae4afec127e96ba7fe1ecd69d4870e813f8bb39e4c",
+      "kubo-source.tar.gz": "a86a89d866f4058718ef2c6e9c014382e73c220cc320ff7af34fad2ab285bec6",
+      "kubo-source.tar.gz.cid": "3eb6977ce81bd69ed894939ba7bbc4f1cdfa2cdc103f770033a0ebf019ed0f3b",
+      "kubo-source.tar.gz.sha512": "100e05f045e5561b7d06789002962ab420ac1440528c72eb42f9041b9828063d"
+    },
+    "paritytech/device-uniqueness-backend-community@v0.12.0": {
+      "dub-0.12.0-aarch64-apple-darwin.tar.gz": "e0dd62e5f5e6ddec9d4df75d8110c113a718775980df499bc59b38c0f5bb3ad6",
+      "dub-0.12.0-aarch64-unknown-linux-gnu.tar.gz": "b743ecdde0b7d3f7e5cf6e03f90f848c077f1e5bdaa88535d1fc58f8cb3ef7f0",
+      "dub-0.12.0-x86_64-unknown-linux-gnu.tar.gz": "bdc2aefbaed165e346f4b168db1b4399e89bfe94e989482a8f95071c3b93d28c",
+      "dub-compose-0.12.0-paseo-next-v2.tar.gz": "ca8611cc4b3f810366fa97bfcb645e1ba6bdacc2905e7101760c6958aa9da1bc",
+      "dub-compose-0.12.0-polkadot-test.tar.gz": "8f199956b267f84309c63146cab253eeb202657efd0bf7b0e6b81449484400c9",
+      "SHA256SUMS": "f5e963e02d2b4ccbd3515b94484f30c676843486c9d9b6b358907ba569bb9cab"
+    },
+    "theseus-rs/postgresql-binaries@16.14.0": {
+      "postgresql-16.14.0-aarch64-apple-darwin.tar.gz": "a7a4846456df26d27f815267dfe725b4ad4f46312c032e7b5939468250a4891c",
+      "postgresql-16.14.0-aarch64-apple-darwin.tar.gz.sha256": "21e6250988b72063998e1f09f046963ba313387bf707ab6e9c536bb60bcd49ca",
+      "postgresql-16.14.0-aarch64-unknown-linux-gnu.tar.gz": "b266719b02d7e1dd7c9e74ec129d6443ba1f4bb2f13ff71e6e75fde459d49b47",
+      "postgresql-16.14.0-aarch64-unknown-linux-gnu.tar.gz.sha256": "4b657188fcf74877a6f1cc665d16ae77071aaac5f4be63f5f0590400b5adcc93",
+      "postgresql-16.14.0-aarch64-unknown-linux-musl.tar.gz": "1b71d41a30be0e9dc2021fd0944929c1633049089825e4faa253cf95ddfed4be",
+      "postgresql-16.14.0-aarch64-unknown-linux-musl.tar.gz.sha256": "fabf7430d88815ba37cfa1168d9ba84ca70f18bac07fe21e22cd3658822e78a9",
+      "postgresql-16.14.0-arm-unknown-linux-gnueabi.tar.gz": "153be3074d755666098beeeb73c9e7c5d751e22ed18bce8018180263ed4e86b7",
+      "postgresql-16.14.0-arm-unknown-linux-gnueabi.tar.gz.sha256": "e5f8b221a8ac3ebc57ce124df18d26ad655dc37c7292df4e46afdeeff76af8c0",
+      "postgresql-16.14.0-arm-unknown-linux-gnueabihf.tar.gz": "9f66635f5b3117d1734aa4be3429031016fc35b64439654750c9667ea40f521e",
+      "postgresql-16.14.0-arm-unknown-linux-gnueabihf.tar.gz.sha256": "5e76bf285fec256c115183610b10192008a74df13d1a3bff83912c36039a44d7",
+      "postgresql-16.14.0-arm-unknown-linux-musleabi.tar.gz": "e3a6cf14fafdcddaca1a29d57bd47044c330256f843287583b4324a3d2165290",
+      "postgresql-16.14.0-arm-unknown-linux-musleabi.tar.gz.sha256": "61de8f60f530570f775b75421f0bec46962ff5b7b0808473917955064b72583d",
+      "postgresql-16.14.0-arm-unknown-linux-musleabihf.tar.gz": "c2ca619c6c09adc051853ef8a4ee80cf5f3236271554d7fd646b0f063b5da03d",
+      "postgresql-16.14.0-arm-unknown-linux-musleabihf.tar.gz.sha256": "05f65b6adb87432b7c7286a972f6353a74672c1052dc459d7565274a9b250573",
+      "postgresql-16.14.0-armv5te-unknown-linux-gnueabi.tar.gz": "73d1b3f1bbb7c3393367056a078bceeb9cc216cbc286202feb1f401cf0bb0cf9",
+      "postgresql-16.14.0-armv5te-unknown-linux-gnueabi.tar.gz.sha256": "8ecb3abe1cb69d8a81accadf34991a28851286efb0d381ce6d08d308c0a6c21b",
+      "postgresql-16.14.0-armv7-unknown-linux-gnueabihf.tar.gz": "5710962f9d0d607fff779d902d8c022f1088bcafdb75822e904953bea65b1ce5",
+      "postgresql-16.14.0-armv7-unknown-linux-gnueabihf.tar.gz.sha256": "1b35bb8bc914df8717806cc27331403c1fa059d2cbe367c7df26740b41a9ef6a",
+      "postgresql-16.14.0-armv7-unknown-linux-musleabihf.tar.gz": "73833fb252744198b0f2d08ba727e9f5bed351a45519072724e4029c773c8bf9",
+      "postgresql-16.14.0-armv7-unknown-linux-musleabihf.tar.gz.sha256": "a803413be4bba063aeb17732d2b7b2aa5c6e828c7a34049f8cc1dfea7ebb2e46",
+      "postgresql-16.14.0-i586-unknown-linux-gnu.tar.gz": "dd93e80675af3dd72c85d8d000f43180c171cfc1912268417c20c10dd66fc0d3",
+      "postgresql-16.14.0-i586-unknown-linux-gnu.tar.gz.sha256": "d6b99183943622fc4d5131230741bb012ae79ccb2f05f7a29e0d792fb85756e9",
+      "postgresql-16.14.0-i586-unknown-linux-musl.tar.gz": "35ef32715b35e2f617ebf6ac5c2d91951fc0ab62b5733f662c9cff5739aca60a",
+      "postgresql-16.14.0-i586-unknown-linux-musl.tar.gz.sha256": "1b637c78265e1422413def75242003f9a44fde733d1678050414eef02c4ed51f",
+      "postgresql-16.14.0-i686-unknown-linux-gnu.tar.gz": "d1b7c3bf0499105caaf215c0bdc04c8d36be8bb553c86e076fff56656bfae832",
+      "postgresql-16.14.0-i686-unknown-linux-gnu.tar.gz.sha256": "68a4f43277730f29195270d3c18e383291d16cea99a35c0d1a3a605153dac6e1",
+      "postgresql-16.14.0-i686-unknown-linux-musl.tar.gz": "fb702cb9539ed09b7763022f83d76b6f99896845feb48a32dd3f9fc4d0bb6f2e",
+      "postgresql-16.14.0-i686-unknown-linux-musl.tar.gz.sha256": "11b4280f495d85ca2bf9ad8a162b6f04ddb7d3a5ebed51076471135d4454e479",
+      "postgresql-16.14.0-mips64-unknown-linux-gnuabi64.tar.gz": "ef4e093b363cd6f172a70312904dabc1fc2874b9d7159fdd4f4b19e34a2417fa",
+      "postgresql-16.14.0-mips64-unknown-linux-gnuabi64.tar.gz.sha256": "22e38bcc05819b204875fad533e25890471330a7e19e58e4dc6cb971b1f1df0f",
+      "postgresql-16.14.0-powerpc64le-unknown-linux-gnu.tar.gz": "770c7bd3eb18f24bd1e6e0e54a5aa86b14f3109d7c135417b0d8d5161ebaefa9",
+      "postgresql-16.14.0-powerpc64le-unknown-linux-gnu.tar.gz.sha256": "fbb05a15f206539b758bdf477b1845e88b43ab999f9a5fb808b4266f33981df5",
+      "postgresql-16.14.0-powerpc64le-unknown-linux-musl.tar.gz": "5796e731b2c37833d7af1b3ddf52a47dc71b4802776afdfaaa898cdd899e8696",
+      "postgresql-16.14.0-powerpc64le-unknown-linux-musl.tar.gz.sha256": "c3ca1e9200ad233057ac6f3f34c676e74837726200656db7d7632396a046431c",
+      "postgresql-16.14.0-s390x-unknown-linux-gnu.tar.gz": "4896deecb449118d3aad86594a0b2a477add0ce1b0da36e2d4d2eef1334d320f",
+      "postgresql-16.14.0-s390x-unknown-linux-gnu.tar.gz.sha256": "ed16fa1cd714eba923b36e2590b1b4b068771f8929e7eedadd0e7079e8865a09",
+      "postgresql-16.14.0-s390x-unknown-linux-musl.tar.gz": "c17b72c261513f6a2ec40ef736f52cfc62e0ae6a95299ae09e1357b51c87da42",
+      "postgresql-16.14.0-s390x-unknown-linux-musl.tar.gz.sha256": "49960143e90843459151ce2f71b69bb9f069a839b1f8585ad20767bc6472bee5",
+      "postgresql-16.14.0-x86_64-apple-darwin.tar.gz": "c5ecdea2528e29503140e259c043002f6f8f2e9d1ee2f1decb44e8b394254820",
+      "postgresql-16.14.0-x86_64-apple-darwin.tar.gz.sha256": "bc8cbfbcb8f47335d8aaa51cd1072827e56e99ebf45f2212d53eca87078cab4b",
+      "postgresql-16.14.0-x86_64-pc-windows-msvc.tar.gz": "cb885dcf54d673a2d5335c17bf205f09ecd9d2d920f89d4dc3641cc1560c3b4e",
+      "postgresql-16.14.0-x86_64-pc-windows-msvc.tar.gz.sha256": "59a47576ed01bfff5d43c9e44f4d05a3fe1a651f59b793fc61367f64eab40bd6",
+      "postgresql-16.14.0-x86_64-pc-windows-msvc.zip": "69f1cf5060ab99190f98604312b09d80a691cbcd1836bd4a2eb2067a7ad9a89f",
+      "postgresql-16.14.0-x86_64-pc-windows-msvc.zip.sha256": "6ca031bce99be62fbe56dc3632b0cbe9527bfa38e7ef2dbda9faff9eef9b6e5b",
+      "postgresql-16.14.0-x86_64-unknown-linux-gnu.tar.gz": "3541705c9ca2fdbb0bfc7562b10a36aac155f18d45577d8ec6725b874ccada4a",
+      "postgresql-16.14.0-x86_64-unknown-linux-gnu.tar.gz.sha256": "7dad7a7609f4affeba80afa4e0a50849c928273bff76fd0d573bec6bb1d6b816",
+      "postgresql-16.14.0-x86_64-unknown-linux-musl.tar.gz": "7c1fbb71a8887ebef37cdd60ea94e223c63ff7fc8b3686c036d60645c2cbd8a7",
+      "postgresql-16.14.0-x86_64-unknown-linux-musl.tar.gz.sha256": "4143b44ce1c60e01cf65f229f9350a568d428562cde6384c690315ffadc2c11d"
+    },
+    "paritytech/dotns@v2.0.1": {
+      "abi-diff.json": "0d204283f97b70fe4dad99eb11de669e2bc1fb2722e86d6901e0a0122df5ccf4",
+      "codehashes.json": "19fcbadfad27755e483355d0dc8500fa417d3e06ea2c3c9a1b98ba8c2b5e594c",
+      "Create3Factory.json": "e92b2bc5e9d69d5ccad362d9fb144abad052ba77a267b3f4769faaa260055db9",
+      "deployments.json": "11d50467596c27f76c46534d93f9b9d48a3835e3e8fb6a1e319692aab343ff5c",
+      "dotns-abis-v2.0.1.zip": "92f9f8ec99752bba10b92744fc4b0578ce53ae3009bebd85843ccfd90507c821",
+      "dotns-genesis-addresses.json": "8f7ca670d984c0f44ce9c0899c25c7e506032a549aa220fe3ead30f226231244",
+      "dotns-genesis-paseo.json": "8345b0f9a0e554929c05ab490ef20fbbc2759e41c2cfb2d095362abac67da416",
+      "dotns-genesis-testnet.json": "c1180fed760e62f067f232520fd516d4080fa700a43c1f7273adc3e4d4dd09a1",
+      "DotnsContentResolver.json": "1b84d1a954237b21c8fbf98ed11a50b888f5de0cf50841b1cac2bbced89c3b1e",
+      "DotnsCostModelRegistry.json": "27c3ea29db07d1146e190e75d3aa82bd4ed4c6290b642413eeb383f9d6f6a72a",
+      "DotnsFlatPricing.json": "0c20dd3af27f3b061177df2dbc2699041f9bedb8fa4d3a6f0878924bc9a8f75e",
+      "DotnsNameEscrow.json": "db83388af46bb5495fea24612f70add7a1fa138191a454b27fab09a1338ece13",
+      "DotnsNameWhitelist.json": "14a35bcb5331d90be4446208f6a8fc7204cfaaa26f7e23713106585f64025e8b",
+      "DotnsPopController.json": "44d3430dd98a6266e3cc348536c11d139e12caa5c76bab90641fa1aa02c541f3",
+      "DotnsPopLens.json": "357caedc5780b70ec2284ea73f77df1dd52639273e59a4d3b19c9c9232007fca",
+      "DotnsPopResolver.json": "067c9d8ecb8c02fa69ec003f4e33036e500e6ef6398f20f202fb5f0cf76b32c0",
+      "DotnsProtocolRegistry.json": "27c05da8d68b395af20cd73265f932f7ac7315616d85895d915149e5b826e1a0",
+      "DotnsRegistrar.json": "545dd0dd169e44e3ba0ce96b95a1e2b476afd3919fa8b7c793426e6d978e2965",
+      "DotnsRegistrarController.json": "84636225c60e028389ad34a4a9eeeb949eb0505dc83d97c73af79c99217eeaac",
+      "DotnsRegistry.json": "89ed35af677e3dbdd565acc8c9cbb6954a4f13d22d00c86562b2ad6de10f4640",
+      "DotnsResolver.json": "2c5285ec76956154c692bbcfa813c60570de3d410516ac0fdd43f2b6e2c8f941",
+      "DotnsReverseResolver.json": "ab2c673692eab9b600afcfe1c638a1f9690467959968b2dcd64c261af579fa58",
+      "IDotnsContentResolver.json": "65b1c2e6b1ec1fabd3f08040df3f2baaee527b0a6fe24146e5b3399b27440636",
+      "IDotnsController.json": "4eb64f51906e1cfc53f24b83d8439873c3b0ac71e7e01d9f442f1ff3c9291e88",
+      "IDotnsCostModelRegistry.json": "ee06d45408bee642fef9380db925483b568694b5a80d29c94dc5de75e7b45673",
+      "IDotnsNameEscrow.json": "bc0953c73fc38037e9993b9848ee0e63366c7ac530d033dade14221bd452f760",
+      "IDotnsNameEscrowGovernance.json": "795cb722aae1355257f52cfb824590d94d7c7e4767ceb271d19b2bfc29fb5770",
+      "IDotnsNameEscrowRevocation.json": "0f060ba985eb84f8d8e1cff49a040a7e4c3bf4f623c47506e527a734927a3b9a",
+      "IDotnsNameWhitelist.json": "74bb2a9dd5c9864cb2ab993ee82c61765d00ff2e72749533846ceb753c12d944",
+      "IDotnsPopController.json": "a4b39c318dbb5332f7e3b604c241b78fd316dd5cf21d7c0966265ddc6bf255ad",
+      "IDotnsPopGovernance.json": "d8bd996d1b22d539a2c292ff8aaff1e4ae2cc8fa13450ef16af7d5af206e34bc",
+      "IDotnsPopLens.json": "2118282ef8832d33ad451a08d578d7a1da5153d1e745a8c3522627d9c2a02af3",
+      "IDotnsPopResolver.json": "b21080b99da4281544d4f3533cb06f3aebeb6d5659e1f92f18b7b4ce8d9c8868",
+      "IDotnsPopResolverClearing.json": "4d0c301a204aef7ab46c6b79bbfb5a515c8971597a33fc082ef254e57a0e2534",
+      "IDotnsPricing.json": "a3fb94b3165330326fc0b7ceaadeecd621566c642f641427a757e7bed3e1cf2c",
+      "IDotnsProtocolRegistry.json": "a6516ab909e0ce9d9ac3a02e1c2944bf4139b618f6d5f03a7320dda7d4f16195",
+      "IDotnsRegistrar.json": "153cac641ec0b8c8bc43ff05e6cc302e704621259bfd3e7aa5bc1d5845d99223",
+      "IDotnsRegistrarController.json": "02ff36e1d159174348d12799120cbded27de0ca32f49f0daef839c4489a9a36a",
+      "IDotnsRegistry.json": "dcd48e7cdb1833eb4fcbc8183c57dc435e14d4b494b3f3ff88e7396cd0caefcf",
+      "IDotnsResolver.json": "8d72bf9680c12fabf7cdedea186eac5b8b4f0b0e3457c5e26b721b2cb8990fc5",
+      "IDotnsReverseResolver.json": "604480d5f70d995fb20936d26897ba96d3e42fa8ebb8eade077facbaac0a08c0",
+      "ILabelStore.json": "9ab2062d33511bfb31181eb26a8bd7aa69913c9b081d91965382dde6859f318a",
+      "IPopRules.json": "be241fdde0a58800e8cd99bfd76db5f7825c65250179c0f27c2800e332677095",
+      "IStoreFactory.json": "56aabadf5ae3c51713fe7c39be8d40771180920c8816b987c168088465c992ab",
+      "IUserStore.json": "a9ce8059019b33656ec93ec838e195e6e76927b04f72d75646db7ebe70fd9014",
+      "LabelStore.json": "87df2e64d7916474ebac3a644188bee88dda74b8619e4fe625258771fbb428ca",
+      "PopRules.json": "d6e8e852bd21cdd00e537e20f1d0bda07044df37e1346d72cddf92b9021acd6c",
+      "release-manifest.json": "4e719f3c0fa63e3c6272ef29c127354ce4c47dda21d8900f63de1e5714e61cec",
+      "StoreFactory.json": "9a238030479e9400dc9f21804b018a742592adfaae7d7578cd1f52cd2a9d7f74",
+      "UserStore.json": "f20fe2b35e638195cdb20e6143c918c46def7c43807e98b233b3acc3ce092702"
+    },
+    "paritytech/proof-of-ink-design-families@v0.1.0": {
+      "design-families.zip": "d6eebfb37486f2297d68c74cbb0ad8508b64b0c3b35306345f970b7a0b874305",
+      "pallet-snapshot.json": "2686434f99160ce8c1b9964dd31803c3f3bd9786e99e630ba14b31e37e64292e"
+    }
+  }
+}
