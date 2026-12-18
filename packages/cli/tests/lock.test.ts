@@ -14,9 +14,9 @@ import path from 'node:path';
 import type { NetworkDef } from '@parity/ppn-network-config';
 import {
   buildLock,
-  checkedDownload,
-  lockDrift,
-  lockedPins,
+  createDownloader,
+  diffLock,
+  collectPins,
   verifyAsset,
   type ReleaseLock,
 } from '../src/lib/lock.js';
@@ -31,13 +31,13 @@ const RELEASES: Record<string, Record<string, string>> = {
   'org/dg@v0.2.1': { doppelganger: 'dg' },
 };
 const digests: Record<string, string | null> = {};
-let served: Record<string, string> = {};
+let assetBytes: Record<string, string> = {};
 
 const network = (name: string, releases: Record<string, { repo: string; tag: string }>, bite = {}) =>
   ({ name, releases, bite }) as unknown as NetworkDef;
 
 let realFetch: typeof fetch;
-const requested: string[] = [];
+const requests: string[] = [];
 
 before(() => {
   realFetch = globalThis.fetch;
@@ -45,10 +45,10 @@ before(() => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     if (url.startsWith('https://asset/')) {
       const name = url.slice('https://asset/'.length);
-      return name in served ? new Response(served[name]) : new Response('', { status: 404 });
+      return name in assetBytes ? new Response(assetBytes[name]) : new Response('', { status: 404 });
     }
     const [, repo, tag] = /repos\/(.+)\/releases\/tags\/(.+)$/.exec(url) ?? [];
-    requested.push(`${repo}@${tag}`);
+    requests.push(`${repo}@${tag}`);
     const assets = RELEASES[`${repo}@${tag}`];
     if (!assets) return new Response('{}', { status: 404 });
     return Response.json({
@@ -68,7 +68,7 @@ after(() => {
 
 describe('buildLock', () => {
   it('locks each release once, with every asset hash, for the networks, their bite tool and the toolchain', async () => {
-    requested.length = 0;
+    requests.length = 0;
     const sdk = { repo: 'org/sdk', tag: 'weekly-w50' };
     const dg = { repo: 'org/dg', tag: 'v0.2.1' };
     const lock = await buildLock(
@@ -82,7 +82,7 @@ describe('buildLock', () => {
     });
     assert.deepEqual(lock.toolchain, { dub: { repo: 'org/dub', tag: 'v1.0.0' } });
     assert.equal(lock.assets['org/sdk@weekly-w50']['polkadot-aarch64-apple-darwin'], hash('polkadot w50 mac'));
-    assert.deepEqual(requested.sort(), ['org/dg@v0.2.1', 'org/dub@v1.0.0', 'org/sdk@weekly-w50']);
+    assert.deepEqual(requests.sort(), ['org/dg@v0.2.1', 'org/dub@v1.0.0', 'org/sdk@weekly-w50']);
   });
 
   it('rejects a latest pin and points at where it is', async () => {
@@ -105,7 +105,7 @@ describe('buildLock', () => {
   });
 });
 
-describe('lockDrift', () => {
+describe('diffLock', () => {
   const lock: ReleaseLock = {
     networks: { devnet: { 'polkadot-sdk': { repo: 'org/sdk', tag: 'weekly-w50' } } },
     toolchain: {},
@@ -113,14 +113,14 @@ describe('lockDrift', () => {
   };
 
   it('accepts a lock that covers exactly the pins', () => {
-    assert.deepEqual(lockDrift(lock, lockedPins([network('devnet', { 'polkadot-sdk': { repo: 'org/sdk', tag: 'weekly-w50' } })], {})), []);
+    assert.deepEqual(diffLock(lock, collectPins([network('devnet', { 'polkadot-sdk': { repo: 'org/sdk', tag: 'weekly-w50' } })], {})), []);
   });
 
   it('reports a pin moved without relocking', () => {
-    const pins = lockedPins([network('devnet', { 'polkadot-sdk': { repo: 'org/sdk', tag: 'weekly-w51' } })], {});
-    assert.deepEqual(lockDrift(lock, pins), [
+    const pins = collectPins([network('devnet', { 'polkadot-sdk': { repo: 'org/sdk', tag: 'weekly-w51' } })], {});
+    assert.deepEqual(diffLock(lock, pins), [
       'devnet polkadot-sdk: pinned org/sdk@weekly-w51, locked org/sdk@weekly-w50',
-      'org/sdk@weekly-w51: no asset hashes in the lock',
+      "org/sdk@weekly-w51: the lock doesn't have its asset hashes",
     ]);
   });
 });
@@ -161,7 +161,7 @@ describe('verifyAsset', () => {
   });
 });
 
-describe('checkedDownload', () => {
+describe('createDownloader', () => {
   let dir: string;
   const lock: ReleaseLock = {
     networks: {},
@@ -181,38 +181,38 @@ describe('checkedDownload', () => {
   });
 
   it('leaves the file in place when the download differs from the lock', async () => {
-    served = { polkadot: 'rebuilt' };
-    await assert.rejects(checkedDownload(lock, 'token')(release('weekly-w50'), 'polkadot', dest()), /the upstream release changed/);
+    assetBytes = { polkadot: 'rebuilt' };
+    await assert.rejects(createDownloader(lock, 'token')(release('weekly-w50'), 'polkadot', dest()), /the upstream release changed/);
     assert.equal(fs.readFileSync(dest(), 'utf-8'), 'polkadot w50');
     assert.deepEqual(fs.readdirSync(dir), ['polkadot']);
   });
 
   it('replaces the file with a download that matches the lock', async () => {
-    served = { polkadot: 'polkadot w50' };
+    assetBytes = { polkadot: 'polkadot w50' };
     fs.writeFileSync(dest(), 'older build');
-    assert.equal(await checkedDownload(lock, 'token')(release('weekly-w50'), 'polkadot', dest()), true);
+    assert.equal(await createDownloader(lock, 'token')(release('weekly-w50'), 'polkadot', dest()), true);
     assert.equal(fs.readFileSync(dest(), 'utf-8'), 'polkadot w50');
   });
 
   it('downloads a release the lock does not cover, saying once that it is not verified', async () => {
-    served = { polkadot: 'w51' };
-    const logged: string[] = [];
+    assetBytes = { polkadot: 'w51' };
+    const lines: string[] = [];
     const log = console.log;
-    console.log = (line: string) => logged.push(line);
+    console.log = (line: string) => lines.push(line);
     try {
-      const download = checkedDownload(lock, 'token');
+      const download = createDownloader(lock, 'token');
       await download(release('weekly-w51'), 'polkadot', dest());
       await download(release('weekly-w51'), 'polkadot', dest());
     } finally {
       console.log = log;
     }
     assert.equal(fs.readFileSync(dest(), 'utf-8'), 'w51');
-    assert.deepEqual(logged, ['  ! org/sdk@weekly-w51 is not in config/release.lock.json, so its assets are not verified']);
+    assert.deepEqual(lines, ['  ! org/sdk@weekly-w51 is not in config/release.lock.json, so its assets are not verified']);
   });
 
-  it('checks nothing without a lock', async () => {
-    served = { polkadot: 'anything' };
-    assert.equal(await checkedDownload(null, 'token')(release('weekly-w50'), 'polkadot', dest()), true);
+  it('doesn\'t check downloads without a lock', async () => {
+    assetBytes = { polkadot: 'anything' };
+    assert.equal(await createDownloader(null, 'token')(release('weekly-w50'), 'polkadot', dest()), true);
     assert.equal(fs.readFileSync(dest(), 'utf-8'), 'anything');
   });
 });

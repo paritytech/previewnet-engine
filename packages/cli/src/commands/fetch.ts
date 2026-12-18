@@ -39,8 +39,8 @@ import {
   type Release,
 } from '../lib/github.js';
 import { extractTarGz, extractZip, findFile, withTempDir } from '../lib/archive.js';
-import { writeProvenance, readProvenance, reusable, stampedArtifact, type StampInput } from '../lib/provenance.js';
-import { LOCK_FILE, checkedDownload, lockedAssets, readLock, type Download } from '../lib/lock.js';
+import { writeProvenance, readProvenance, reusable, findStamp, type StampInput } from '../lib/provenance.js';
+import { LOCK_FILE, createDownloader, assetHashes, readLock, type Download } from '../lib/lock.js';
 import { binaryFiles, companionBinaries, currentPlatform } from '../lib/platform.js';
 import { ETURNAL_BREW_INSTALL, brewEturnalVersion, eturnalCtl, eturnalDist } from '../lib/eturnal.js';
 
@@ -194,7 +194,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
 
   const lock = readLock(REPO);
   console.log(lock ? `Checking downloads against ${LOCK_FILE}\n` : `No ${LOCK_FILE}, so downloads are not verified\n`);
-  const download = checkedDownload(lock, token);
+  const download = createDownloader(lock, token);
 
   // What actually landed, recorded next to the binaries — see lib/provenance.ts.
   const stamps: StampInput[] = [];
@@ -208,17 +208,14 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   const previous = opts.force ? null : readProvenance(nodeDest);
   let reused = 0;
   /**
-   * Record the artifact and say whether its download can be skipped. Every stamped download
-   * goes through this, so the stamp and the skip decision can never disagree about an
-   * artifact: they are the same call. `asset` is the release asset the file comes from, so a
-   * file is reused only when it was checked against the same locked hash. A file that is the
-   * asset itself, not `extracted` from it, has the locked hash once its download passes the
-   * check, which spares hashing it a second time.
+   * Records the artifact and returns whether its download can be skipped: only when the file is
+   * at the same resolved tag and was checked against the same locked hash of `asset`. Pass
+   * `fromArchive` for a file unpacked from `asset`.
    */
-  const stamp = (i: StampInput, asset?: string, extracted = false): boolean => {
-    const locked = asset ? lockedAssets(lock, { repo: i.repo, tag: i.resolved })?.[asset] : undefined;
-    const known = reusable(previous, i.name, i.resolved, i.file, locked);
-    stamps.push({ ...i, locked, sha256: known ?? (extracted ? undefined : locked) });
+  const stamp = (i: StampInput, asset?: string, fromArchive = false): boolean => {
+    const lockSha256 = asset ? assetHashes(lock, { repo: i.repo, tag: i.resolved })?.[asset] : undefined;
+    const known = reusable(previous, i.name, i.resolved, i.file, lockSha256);
+    stamps.push({ ...i, lockSha256, sha256: known ?? (fromArchive ? undefined : lockSha256) });
     if (known) reused++;
     return known !== null;
   };
@@ -249,9 +246,9 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       // binary is stamped and fetched on its own.
       for (const { file: name, asset } of binaryFiles(b, rel.tag, plat)) {
         const dest = path.join(nodeDest, name);
-        const archived = name === b.name && b.archive !== undefined;
-        if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest }, asset, archived)) current(name);
-        else if (archived) await fetchArchivedBinary(b, rel, nodeDest, asset, download);
+        const inArchive = name === b.name && b.archive !== undefined;
+        if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest }, asset, inArchive)) current(name);
+        else if (inArchive) await fetchArchivedBinary(b, rel, nodeDest, asset, download);
         else if (await download(rel, asset, dest)) {
           makeExecutable(dest);
           ok(name);
@@ -581,11 +578,11 @@ function whatIsMissing(
   const lock = readLock(REPO);
   const outdated = (name: string, repo: string, tag: string) => {
     if (localPin(repo)) return false;
-    const entry = stampedArtifact(previous, name);
+    const entry = findStamp(previous, name);
     if (!entry || entry.pinned !== tag) return true;
     // The stamp's hash is the lock's for one asset of the release when the fetch checked it.
-    const locked = lockedAssets(lock, { repo, tag: entry.resolved });
-    return locked !== undefined && !Object.values(locked).includes(entry.locked ?? '');
+    const releaseHashes = assetHashes(lock, { repo, tag: entry.resolved });
+    return releaseHashes !== undefined && !Object.values(releaseHashes).includes(entry.lockSha256 ?? '');
   };
   const gone = (dir: string, file: string, repo: string, tag: string) => {
     const p = path.join(dir, file);

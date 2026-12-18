@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { repoRoot } from '@parity/ppn-network-config';
-import { LOCK_FILE, flatPins, readLock, releaseId, type LockedPin, type ReleaseLock } from '../lib/lock.js';
+import { LOCK_FILE, flattenPins, readLock, releaseId, type RepoTag, type ReleaseLock } from '../lib/lock.js';
 
 const CHANGELOGS = ['packages/cli/CHANGELOG.md', 'packages/network-config/CHANGELOG.md'];
 const HEADINGS = ['Major Changes', 'Minor Changes', 'Patch Changes'];
@@ -19,7 +19,7 @@ const DEPENDENCY_BUMP = /^- (?:Updated dependencies\b|\S+@\d+\.\d+\.\d+\S*$)/;
  * `since`, also those of every older version down to `since`, so a version that never got a
  * release of its own still appears in the notes.
  */
-export function changelogEntries(changelog: string, version: string, since?: string): Map<string, string[]> {
+export function parseChangelog(changelog: string, version: string, since?: string): Map<string, string[]> {
   const sections = new Map<string, string[]>();
   const lines = changelog.split('\n');
   const start = lines.indexOf(`## ${version}`);
@@ -55,9 +55,9 @@ export interface PinRow {
 }
 
 /** The pins that differ between the two locks, one row per change, with every scope it applies to. */
-export function pinChanges(lock: ReleaseLock, previous: ReleaseLock | null): PinRow[] {
-  const before = previous ? flatPins(previous) : new Map<string, LockedPin>();
-  const after = flatPins(lock);
+export function diffPins(lock: ReleaseLock, previous: ReleaseLock | null): PinRow[] {
+  const before = previous ? flattenPins(previous) : new Map<string, RepoTag>();
+  const after = flattenPins(lock);
   const rows = new Map<string, PinRow>();
   for (const key of new Set([...after.keys(), ...before.keys()])) {
     const [scope, name] = key.split(' ');
@@ -84,14 +84,14 @@ export interface NotesInput {
   previous: ReleaseLock | null;
 }
 
-export function releaseNotes({ version, since, changelogs, lock, previous }: NotesInput): string {
+export function renderReleaseNotes({ version, since, changelogs, lock, previous }: NotesInput): string {
   const sections = new Map<string, string[]>();
   for (const changelog of changelogs) {
-    for (const [heading, entries] of changelogEntries(changelog, version, since)) {
-      const merged = sections.get(heading) ?? [];
-      sections.set(heading, merged);
+    for (const [heading, entries] of parseChangelog(changelog, version, since)) {
+      const list = sections.get(heading) ?? [];
+      sections.set(heading, list);
       // A changeset that lists both packages appears in both CHANGELOGs.
-      for (const entry of entries) if (!merged.includes(entry)) merged.push(entry);
+      for (const entry of entries) if (!list.includes(entry)) list.push(entry);
     }
   }
   const rank = (heading: string) => {
@@ -101,14 +101,14 @@ export function releaseNotes({ version, since, changelogs, lock, previous }: Not
   const changes = [...sections].filter(([, entries]) => entries.length).sort(([a], [b]) => rank(a) - rank(b));
 
   const out = ['## Changes', ''];
-  if (changes.length === 0) out.push(`No CHANGELOG entry for ${version}.`, '');
+  if (changes.length === 0) out.push(`The CHANGELOG doesn't have an entry for ${version}`, '');
   for (const [heading, entries] of changes) out.push(`### ${heading}`, '', ...entries, '');
 
   out.push('## Upstream releases', '');
-  if (!previous) out.push('The previous release has no `release.lock.json`, so this lists every pin.', '');
-  const rows = pinChanges(lock, previous);
+  if (!previous) out.push('The previous release doesn\'t have a `release.lock.json`, so this lists every pin', '');
+  const rows = diffPins(lock, previous);
   if (rows.length === 0) {
-    out.push('Every pin is the same as in the previous release.', '');
+    out.push('Every pin is the same as in the previous release', '');
   } else {
     out.push('| Pin | Used by | Previous | This release |', '| --- | --- | --- | --- |');
     for (const row of rows) {
@@ -117,19 +117,19 @@ export function releaseNotes({ version, since, changelogs, lock, previous }: Not
     }
     out.push('');
   }
-  out.push('`release.lock.json` below lists every pin and the sha256 of each asset.');
+  out.push('`release.lock.json` below lists every pin and the sha256 of each asset');
   return `${out.join('\n')}\n`;
 }
 
 export function run(version: string, opts: { since?: string; previousLock?: string }): void {
   const root = repoRoot();
   const lock = readLock(root);
-  if (!lock) throw new Error(`no ${LOCK_FILE}; run \`ppn lock\` first`);
+  if (!lock) throw new Error(`${LOCK_FILE} doesn't exist; run \`ppn lock\` first`);
   const previous = opts.previousLock
     ? (JSON.parse(fs.readFileSync(opts.previousLock, 'utf-8')) as ReleaseLock)
     : null;
   const changelogs = CHANGELOGS.map((file) => path.join(root, file))
     .filter((file) => fs.existsSync(file))
     .map((file) => fs.readFileSync(file, 'utf-8'));
-  process.stdout.write(releaseNotes({ version, since: opts.since, changelogs, lock, previous }));
+  process.stdout.write(renderReleaseNotes({ version, since: opts.since, changelogs, lock, previous }));
 }

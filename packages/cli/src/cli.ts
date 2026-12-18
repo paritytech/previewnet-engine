@@ -605,7 +605,7 @@ export function buildProgram(): Command {
         'downloads against it. See docs/RELEASES.md.'
     )
     .option('--check', 'fail when the committed lock does not match the pins, without network access')
-    .option('--refresh <repo@tag...>', 'hash these releases again instead of keeping their locked hashes')
+    .option('--refresh <repo@tag...>', 'hash these releases again instead of reusing their locked hashes')
     .action(async (opts: { check?: boolean; refresh?: string[] }) => {
       const { run } = await import('./commands/lock.js');
       await run(opts);
@@ -614,7 +614,7 @@ export function buildProgram(): Command {
   program
     .command('update-pins')
     .summary('move pins marked "updates": "latest" to the latest upstream release')
-    .option('--changeset <file>', 'write a changeset naming the pins that move to this file')
+    .option('--changeset <file>', 'write the changeset, which lists the moved pins, to this file')
     .option('--moves <file>', 'write the moves, one line per upstream release, to this file')
     .action(async (opts: { changeset?: string; moves?: string }) => {
       const { run } = await import('./commands/update-pins.js');

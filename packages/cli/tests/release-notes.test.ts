@@ -6,7 +6,7 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { pinChanges, releaseNotes } from '../src/commands/release-notes.js';
+import { diffPins, renderReleaseNotes } from '../src/commands/release-notes.js';
 import type { ReleaseLock } from '../src/lib/lock.js';
 
 // The shape `changeset version` writes for a fixed group where one changeset lists both packages.
@@ -63,11 +63,11 @@ const lock = (tag: string, dub: string): ReleaseLock => ({
   assets: {},
 });
 
-describe('releaseNotes', () => {
+describe('renderReleaseNotes', () => {
   const changesOf = (notes: string) => notes.slice(0, notes.indexOf('## Upstream releases'));
 
   it('lists each change once, majors first, without dependency bumps or older versions', () => {
-    const notes = releaseNotes({
+    const notes = renderReleaseNotes({
       version: '0.21.0',
       changelogs: [CLI, NETWORK_CONFIG],
       lock: lock('w51', 'v1'),
@@ -98,25 +98,25 @@ describe('releaseNotes', () => {
 
   it('carries the entries of a version that never got a release of its own', () => {
     const notes = (since: string) =>
-      changesOf(releaseNotes({ version: '0.21.0', since, changelogs: [CLI], lock: lock('w51', 'v1'), previous: null }));
+      changesOf(renderReleaseNotes({ version: '0.21.0', since, changelogs: [CLI], lock: lock('w51', 'v1'), previous: null }));
     assert.match(notes('0.20.3'), /4d4d4d4/);
     assert.doesNotMatch(notes('0.20.3'), /0f0f0f0/);
     assert.doesNotMatch(notes('0.20.4'), /4d4d4d4/);
   });
 
   it('reports a version without a CHANGELOG entry', () => {
-    const notes = releaseNotes({ version: '0.22.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
-    assert.match(notes, /No CHANGELOG entry for 0\.22\.0/);
+    const notes = renderReleaseNotes({ version: '0.22.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
+    assert.match(notes, /The CHANGELOG doesn't have an entry for 0\.22\.0/);
     assert.match(notes, /Every pin is the same as in the previous release/);
   });
 
   it('treats a version with only a fixed-group dependency bump as having no entry', () => {
-    const notes = releaseNotes({ version: '0.20.3', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
-    assert.match(notes, /No CHANGELOG entry for 0\.20\.3/);
+    const notes = renderReleaseNotes({ version: '0.20.3', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
+    assert.match(notes, /The CHANGELOG doesn't have an entry for 0\.20\.3/);
   });
 
   it('links each moved pin to its new release', () => {
-    const notes = releaseNotes({ version: '0.21.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w50', 'v1') });
+    const notes = renderReleaseNotes({ version: '0.21.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w50', 'v1') });
     assert.match(
       notes,
       /^\| polkadot-sdk \| devnet, previewnet \| `w50` \| \[`w51`\]\(https:\/\/github\.com\/paritytech\/release-automation\/releases\/tag\/w51\) \|$/m
@@ -124,16 +124,16 @@ describe('releaseNotes', () => {
   });
 });
 
-describe('pinChanges', () => {
+describe('diffPins', () => {
   it('reports one upstream move once, with every network it applies to, and skips unchanged pins', () => {
-    assert.deepEqual(pinChanges(lock('w51', 'v1'), lock('w50', 'v1')), [
+    assert.deepEqual(diffPins(lock('w51', 'v1'), lock('w50', 'v1')), [
       { name: 'polkadot-sdk', repo: 'paritytech/release-automation', scopes: ['devnet', 'previewnet'], previous: 'w50', tag: 'w51' },
     ]);
   });
 
   it('lists every pin when the previous release has no lock', () => {
     assert.deepEqual(
-      pinChanges(lock('w51', 'v1'), null).map((row) => [row.name, row.scopes, row.previous]),
+      diffPins(lock('w51', 'v1'), null).map((row) => [row.name, row.scopes, row.previous]),
       [
         ['polkadot-sdk', ['devnet', 'previewnet'], undefined],
         ['dub', ['toolchain'], undefined],
@@ -144,7 +144,7 @@ describe('pinChanges', () => {
   it('reports a pin the release dropped', () => {
     const previous = lock('w51', 'v1');
     const current = { ...previous, toolchain: {} };
-    assert.deepEqual(pinChanges(current, previous), [
+    assert.deepEqual(diffPins(current, previous), [
       { name: 'dub', repo: 'org/dub', scopes: ['toolchain'], previous: 'v1', tag: undefined },
     ]);
   });

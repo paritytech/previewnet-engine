@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listNetworks, loadDescriptorOnly, readEnvFile, repoRoot } from '@parity/ppn-network-config';
 import { githubToken } from '../lib/github.js';
-import { buildLock, lockDrift, lockedPins, readLock, LOCK_FILE } from '../lib/lock.js';
+import { buildLock, diffLock, collectPins, readLock, LOCK_FILE } from '../lib/lock.js';
 
 export async function run(opts: { check?: boolean; refresh?: string[] }): Promise<void> {
   const root = repoRoot();
@@ -15,8 +15,8 @@ export async function run(opts: { check?: boolean; refresh?: string[] }): Promis
   const previous = readLock(root);
 
   if (opts.check) {
-    if (!previous) throw new Error(`no ${LOCK_FILE}; run \`ppn lock\` and commit it`);
-    const drift = lockDrift(previous, lockedPins(nets, versions));
+    if (!previous) throw new Error(`${LOCK_FILE} doesn't exist; run \`ppn lock\` and commit it`);
+    const drift = diffLock(previous, collectPins(nets, versions));
     if (drift.length) {
       throw new Error(
         `${LOCK_FILE} doesn't match the pins:\n${drift.map((line) => `         - ${line}`).join('\n')}\n` +
@@ -28,7 +28,7 @@ export async function run(opts: { check?: boolean; refresh?: string[] }): Promis
   }
 
   for (const id of opts.refresh ?? []) {
-    if (!previous?.assets[id]) throw new Error(`--refresh ${id}: ${LOCK_FILE} has no such release`);
+    if (!previous?.assets[id]) throw new Error(`--refresh ${id}: ${LOCK_FILE} doesn't contain that release`);
     delete previous.assets[id];
   }
   const lock = await buildLock(nets, versions, githubToken(), previous);

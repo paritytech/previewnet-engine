@@ -137,7 +137,7 @@ describe('reusable', () => {
 
   it('re-downloads a file not checked against the lock that now covers it', () => {
     writeProvenance(dir, 'previewnet', [
-      { kind: 'binary', name: 'polkadot', repo: 'org/sdk', pinned: 'w34', resolved: 'w34', file: bin(), locked: 'aaa' },
+      { kind: 'binary', name: 'polkadot', repo: 'org/sdk', pinned: 'w34', resolved: 'w34', file: bin(), lockSha256: 'aaa' },
     ]);
     const prev = readProvenance(dir)!;
     assert.ok(reusable(prev, 'polkadot', 'w34', bin(), 'aaa'));

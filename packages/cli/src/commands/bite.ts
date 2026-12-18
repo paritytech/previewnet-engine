@@ -30,7 +30,7 @@ import {
 } from '@parity/ppn-network-config';
 import { blake2AsHex } from '@polkadot/util-crypto';
 import { githubToken, downloadUrl, fetchRelease } from '../lib/github.js';
-import { checkedDownload, lockedAssets, readLock } from '../lib/lock.js';
+import { createDownloader, assetHashes, readLock } from '../lib/lock.js';
 import { sha256 } from '../lib/provenance.js';
 import { extractTarGz, extractZip, withTempDir } from '../lib/archive.js';
 import { forkBundleName, forkBundleAsset, forkBundleAssets } from '../lib/fork-bundle-name.js';
@@ -292,10 +292,10 @@ export async function ensureDoppelganger(net: NetworkDef, binDir: string): Promi
   const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
   const lock = readLock(REPO);
   // When the lock covers this pin, a file on disk counts only when it is the locked build.
-  const locked = lockedAssets(lock, dg);
+  const lockHashes = assetHashes(lock, dg);
   const current = (bin: string) => {
     const file = path.join(dir, bin);
-    return fs.existsSync(file) && (!locked || sha256(file) === locked[`${bin}${suffix}`]);
+    return fs.existsSync(file) && (!lockHashes || sha256(file) === lockHashes[`${bin}${suffix}`]);
   };
   if (binaries.every(current)) {
     console.log(`✓ doppelganger ${dg.tag} present in ${dir}`);
@@ -306,7 +306,7 @@ export async function ensureDoppelganger(net: NetworkDef, binDir: string): Promi
   console.log(`Fetching doppelganger ${dg.tag} from ${dg.repo}`);
   const token = githubToken();
   const release = await fetchRelease(dg.repo, dg.tag, token);
-  const download = checkedDownload(lock, token);
+  const download = createDownloader(lock, token);
   for (const bin of binaries) {
     const dest = path.join(dir, bin);
     if (!(await download(release, `${bin}${suffix}`, dest))) {

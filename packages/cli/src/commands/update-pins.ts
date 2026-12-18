@@ -30,7 +30,7 @@ function runtimeAssets(net: NetworkDef, key: string): string[] {
 }
 
 /** Every asset `ppn fetch` takes from `net.releases[key]` at `tag`, on every platform it supports. */
-export function requiredAssets(net: NetworkDef, key: string, tag: string): string[] {
+export function listAssets(net: NetworkDef, key: string, tag: string): string[] {
   const pin = net.releases[key];
   const binaries = networkBinaries(net).filter((b) => b.repo === pin.repo && b.tag === pin.tag);
   const assets = Object.values(PLATFORMS).flatMap((platform) =>
@@ -56,13 +56,13 @@ export function setPinTag(text: string, key: string, tag: string): string {
  * The release note: which pins move. The tags go in the release notes' table of upstream
  * releases, which compares against the previous release rather than against each PR.
  */
-export function changesetSummary(changes: PinChange[]): string {
+export function formatChangeset(changes: PinChange[]): string {
   const keys = [...new Set(changes.map((change) => change.key))].sort();
   return `Pins that follow \`latest\` move to newer upstream releases: ${keys.join(', ')}`;
 }
 
 /** One line per upstream release a pin moves to, with the networks that move. */
-export function moveList(changes: PinChange[]): string {
+export function formatMoves(changes: PinChange[]): string {
   const releases = new Map<string, { change: PinChange; networks: string[] }>();
   for (const change of changes) {
     const id = [change.key, change.repo, change.previous, change.tag].join(' ');
@@ -82,7 +82,7 @@ export async function run(opts: { changeset?: string; moves?: string }): Promise
   const dir = path.join(repoRoot(), 'networks');
   const latest = new Map<string, Release>();
   const changes: PinChange[] = [];
-  let skipped = 0;
+  let incompleteReleases = 0;
 
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     const net = loadDescriptorOnly(file.slice(0, -'.json'.length));
@@ -96,12 +96,12 @@ export async function run(opts: { changeset?: string; moves?: string }): Promise
       }
       const release = latest.get(pin.repo)!;
       if (release.tag === pin.tag) continue;
-      const absent = requiredAssets(net, key, release.tag).filter(
+      const absent = listAssets(net, key, release.tag).filter(
         (asset) => !release.assets.some((a) => a.name === asset)
       );
       if (absent.length) {
         console.log(`${net.name}: ${pin.repo}@${release.tag} lacks ${absent.join(', ')}; releases.${key} stays at ${pin.tag}`);
-        skipped++;
+        incompleteReleases++;
         continue;
       }
       text = setPinTag(text, key, release.tag);
@@ -112,11 +112,15 @@ export async function run(opts: { changeset?: string; moves?: string }): Promise
   }
 
   if (changes.length === 0) {
-    console.log(skipped ? `No pin moved; ${skipped} stay behind a partially published release.` : 'Every pin is at its latest release.');
+    console.log(
+      incompleteReleases
+        ? `Didn't move any pin: ${incompleteReleases} remain at their tag because the newer release is published partially`
+        : 'Every pin is at its latest release'
+    );
     return;
   }
   if (opts.changeset) {
-    fs.writeFileSync(opts.changeset, `---\n"@parity/ppn": patch\n---\n\n${changesetSummary(changes)}\n`);
+    fs.writeFileSync(opts.changeset, `---\n"@parity/ppn": patch\n---\n\n${formatChangeset(changes)}\n`);
   }
-  if (opts.moves) fs.writeFileSync(opts.moves, `${moveList(changes)}\n`);
+  if (opts.moves) fs.writeFileSync(opts.moves, `${formatMoves(changes)}\n`);
 }
