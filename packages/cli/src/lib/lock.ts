@@ -82,16 +82,25 @@ export function flatPins(pins: LockedPins): Map<string, LockedPin> {
   return flat;
 }
 
-/** Fails on a `latest` pin, and on an asset GitHub reports no sha256 for. */
+/**
+ * The lock for these pins. A release `previous` already locked keeps its hashes, so an upstream
+ * release that replaced an asset since is caught rather than relocked. Fails on a `latest` pin,
+ * and on an asset GitHub reports no sha256 for.
+ */
 export async function buildLock(
   nets: NetworkDef[],
   versions: Record<string, string>,
-  token: string
+  token: string,
+  previous: ReleaseLock | null
 ): Promise<ReleaseLock> {
   const lock: ReleaseLock = { ...lockedPins(nets, versions), assets: {} };
   for (const pin of flatPins(lock).values()) {
     const id = releaseId(pin);
     if (lock.assets[id]) continue;
+    if (previous?.assets[id]) {
+      lock.assets[id] = previous.assets[id];
+      continue;
+    }
     const release = await fetchRelease(pin.repo, pin.tag, token);
     lock.assets[id] = Object.fromEntries(
       release.assets
@@ -144,7 +153,7 @@ export function verifyAsset(lock: ReleaseLock, pin: LockedPin, asset: string, fi
     throw new Error(
       `${asset} from ${id} has sha256 ${actual}, but ${LOCK_FILE} has ${expected}: ` +
         'the upstream release changed after the lock was written. When the new bytes are ' +
-        'expected, run `ppn lock` in a checkout and release again.'
+        `expected, run \`ppn lock --refresh ${id}\` in a checkout and release again.`
     );
   }
   return true;

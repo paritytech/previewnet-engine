@@ -605,7 +605,8 @@ export function buildProgram(): Command {
         'downloads against it. See docs/RELEASES.md.'
     )
     .option('--check', 'fail when the committed lock does not match the pins, without network access')
-    .action(async (opts: { check?: boolean }) => {
+    .option('--refresh <repo@tag...>', 'hash these releases again instead of keeping their locked hashes')
+    .action(async (opts: { check?: boolean; refresh?: string[] }) => {
       const { run } = await import('./commands/lock.js');
       await run(opts);
     });
