@@ -190,6 +190,7 @@ export async function downloadAsset(
     const res = await fetch(asset.url, {
       headers: { Authorization: `token ${token}`, Accept: 'application/octet-stream' },
     });
+    if (res.status >= 500 || res.status === 429) throw new Error(`HTTP ${res.status}`);
     if (!res.ok) return false;
     await writeStream(res, dest);
     return true;
