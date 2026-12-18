@@ -30,7 +30,7 @@ or `PPN_NETWORK=<name>` in the environment of the scripts.
 | `sudo` | The live relay has sudo. Networks without it (Kusama, Polkadot) cannot be upgraded after the fork, so a runtime under test must be injected at bite time — which is why they cannot be pre-bitten by CI. It also gates the processes that dispatch People's `Sudo.sudo` (the attestation allowances and invites), so a network whose People doesn't have a Sudo pallet (Westend) turns those off in `services`, and a People runtime under test there still needs `--upgrade` at bite. |
 | `bite.prebaked` | CI bites this network on release and publishes `fork-bundle-<name>.tar.gz` (`fork-bundle-previewnet.tar.gz` for previewnet). Only meaningful for sudo networks with a real `bite.source`. |
 | `bite.source` | Base URL of the live network to bite. Per-chain `rpc` values that are paths resolve against it. When every `rpc` is an absolute URL (public networks like devnet), it serves as provenance (`manifest.source`) and as the origin `pin-bulletin-products` fetches product bytes from (`<source>/ipfs/<cid>`), so point it at the network's IPFS gateway. |
-| `releases` | The version table: `{ "<your-name>": { "repo": "...", "tag": "..." } }`. Every binary and runtime reference names one of these, so a version is written once per network. Names are yours — there are no reserved or special-cased names, and nothing resolves against `config/versions.env`. An unused entry is an error. |
+| `releases` | The version table: `{ "<your-name>": { "repo": "...", "tag": "..." } }`. Every binary and runtime reference names one of these, so a version is written once per network. Names are yours — there are no reserved or special-cased names, and nothing resolves against `config/versions.env`. An unused entry is an error. A release needs an exact `tag`; add `"updates": "latest"` to have the `Update pins` workflow open a PR whenever the repository marks a newer release latest (see `docs/RELEASES.md`). |
 | `relay.binary`, `parachains[].binary` | **Required, explicit**: `{ "name": "...", "release": "..." }` — which binary this chain runs (`polkadot`, `polkadot-omni-node`, `polkadot-parachain`, …) and which release it comes from. Both TOML generators (fork *and* previewnet's genesis) follow these bindings; `fetch.sh` downloads exactly this set (`polkadot` brings its two PVF workers along). Add `"archive": "name-{tag}-{triple}.tar.gz"` when the binary ships inside a tarball. One binary name cannot be bound to two releases within a network — the files would collide in bin/. |
 | `relay.runtime`, `parachains[].runtime` | `{ "asset": "...", "release": "...", "file": "..." }` — the runtime WASM this chain starts from, the release it comes from, and the local filename. **Required on a genesis network** (previewnet) and absent on fork-only ones, which restore every runtime from state. `ppn generate` builds each spec from the `file` named here, so download and build cannot drift. |
 | `relay.fastRuntime` | Same as `relay.runtime`, but used when `PPN_PROFILE` is `local`. Needs a different `file`: `ppn fetch` skips a file it already has from the same release, so sharing one leaves the other variant's blob in place. |
@@ -72,8 +72,7 @@ worth keeping next to a value — and never block anything.
 
 ## Where the node binaries come from
 
-Every descriptor's `polkadot-sdk` release points at **`paritytech/release-automation@latest`**,
-not at `paritytech/polkadot-sdk`.
+Every descriptor's `polkadot-sdk` release points at **`paritytech/release-automation`**, not at `paritytech/polkadot-sdk`, at an exact weekly tag with `"updates": "latest"`.
 
 `release-automation` cuts a weekly branch from master and publishes the full set of binaries —
 `polkadot`, `polkadot-omni-node`, both PVF workers, `chain-spec-builder`, `eth-rpc` — for
@@ -81,10 +80,7 @@ linux-x86_64 and macos-arm64, under exactly the asset names `ppn fetch` already 
 
 One thing to know:
 
-- **`latest` is a moving tag, and this channel has published partial re-builds** — 1, 4 and 11
-  assets against a normal 47. `ppn fetch` now fails, loudly and by name, when the descriptor
-  asks for something the release does not have, instead of leaving `bin/` half-populated. If
-  that fires, pin a complete tag here (e.g. `polkadot-weekly2026w37-rc1`) rather than `latest`.
+- **This channel has published partial re-builds**: 1, 4 and 11 assets against a normal 47. `ppn update-pins` doesn't move a pin to a release that lacks an asset the network fetches on Linux x86_64 or macOS arm64, and `ppn fetch` fails, by name, when the descriptor asks for something the release doesn't have, instead of leaving `bin/` half-populated.
 
 ## Forking a shared relay
 

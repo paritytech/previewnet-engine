@@ -93,8 +93,9 @@ describe('applyOverrides', () => {
       set({ binaries: [parseOverride(`polkadot-omni-node=${STABLE}`, '--binary')] })
     );
     const bins = new Map(networkBinaries(out).map((b) => [b.name, `${b.repo}@${b.tag}`]));
+    const sdk = base.releases['polkadot-sdk'];
     assert.equal(bins.get('polkadot-omni-node'), STABLE);
-    assert.equal(bins.get('polkadot'), 'paritytech/release-automation@latest');
+    assert.equal(bins.get('polkadot'), `${sdk.repo}@${sdk.tag}`);
   });
 
   it('moves every binary and runtime sharing an overridden release', () => {
