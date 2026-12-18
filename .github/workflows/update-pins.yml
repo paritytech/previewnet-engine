@@ -42,15 +42,15 @@ jobs:
           set -euo pipefail
           node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md" --moves "$RUNNER_TEMP/moves.md"
           if [ -f "$RUNNER_TEMP/moves.md" ]; then
-            # Only the moved releases get new hashes; the others keep the ones already locked.
+            # Only the moved releases get new hashes; the others stay as locked.
             node bin/ppn.mjs lock
             # The moves decide the branch, so an unrelated edit on main doesn't reopen a PR
             # a maintainer closed for the same moves.
             echo "id=$(sha256sum "$RUNNER_TEMP/moves.md" | cut -c1-12)" >> "$GITHUB_OUTPUT"
           fi
 
-      # CI doesn't run on a PR opened with GITHUB_TOKEN. The App token is created only now,
-      # after the build ran the dependency tree.
+      # CI doesn't run on a PR opened with GITHUB_TOKEN. The App token is created after the
+      # build, so code from the dependency tree never has access to it.
       - name: Generate GitHub App token
         id: app-token
         if: steps.update.outputs.id != ''

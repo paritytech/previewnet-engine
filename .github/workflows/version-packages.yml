@@ -1,7 +1,8 @@
 name: Version Packages PR
 
-# Opens, and keeps current, the PR that turns the pending changesets into the next version and
-# its CHANGELOG entries. Merging it releases that version (release.yml). See docs/RELEASES.md.
+# Opens the PR that turns the pending changesets into the next version and its CHANGELOG
+# entries, and updates it on every push. Merging it releases that version (release.yml). See
+# docs/RELEASES.md.
 on:
   push:
     branches: [main]
@@ -28,7 +29,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      # Full history: each CHANGELOG entry names the commit that added its changeset.
+      # Full history: each CHANGELOG entry carries the hash of the commit that added its changeset.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

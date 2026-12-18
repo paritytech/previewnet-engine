@@ -17,7 +17,7 @@ const DEPENDENCY_BUMP = /^- (?:Updated dependencies\b|\S+@\d+\.\d+\.\d+\S*$)/;
 /**
  * The entries under `## <version>`, by `###` heading, without the dependency bumps. With
  * `since`, also those of every older version down to `since`, so a version that never got a
- * release of its own still reaches the notes.
+ * release of its own still appears in the notes.
  */
 export function changelogEntries(changelog: string, version: string, since?: string): Map<string, string[]> {
   const sections = new Map<string, string[]>();
@@ -90,7 +90,7 @@ export function releaseNotes({ version, since, changelogs, lock, previous }: Not
     for (const [heading, entries] of changelogEntries(changelog, version, since)) {
       const merged = sections.get(heading) ?? [];
       sections.set(heading, merged);
-      // A changeset that names both packages appears in both CHANGELOGs.
+      // A changeset that lists both packages appears in both CHANGELOGs.
       for (const entry of entries) if (!merged.includes(entry)) merged.push(entry);
     }
   }

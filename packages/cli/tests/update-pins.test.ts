@@ -25,7 +25,7 @@ const DESCRIPTOR = `{
 `;
 
 describe('setPinTag', () => {
-  it('changes only the tag of the named pin, in a descriptor JSON.stringify would reformat', () => {
+  it('changes only the tag of one pin, in a descriptor JSON.stringify would reformat', () => {
     assert.equal(setPinTag(DESCRIPTOR, 'polkadot-sdk', 'w51'), DESCRIPTOR.replace('"tag": "w50"', '"tag": "w51"'));
     assert.equal(setPinTag(DESCRIPTOR, 'individuality', 'v1.1.0'), DESCRIPTOR.replace('"tag": "v1.0.0"', '"tag": "v1.1.0"'));
   });

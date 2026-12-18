@@ -98,7 +98,7 @@ describe('formatVersion', () => {
     assert.equal(line, 'ppn 1.2.3 (dist, commit abc1234, built 2026-09-18)');
   });
 
-  it('names the commit in a checkout, where the version is the last release\'s', () => {
+  it('shows the commit in a checkout, where the version is the last release\'s', () => {
     const line = formatVersion({ ...base, install: 'checkout', commit: '7907a3b' }).split('\n')[0];
     assert.equal(line, 'ppn 1.2.3 (checkout, commit 7907a3b)');
   });

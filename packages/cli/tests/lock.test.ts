@@ -85,14 +85,14 @@ describe('buildLock', () => {
     assert.deepEqual(requested.sort(), ['org/dg@v0.2.1', 'org/dub@v1.0.0', 'org/sdk@weekly-w50']);
   });
 
-  it('refuses a latest pin, naming where it is', async () => {
+  it('rejects a latest pin and points at where it is', async () => {
     await assert.rejects(
       buildLock([network('devnet', { 'polkadot-sdk': { repo: 'org/sdk', tag: 'latest' } })], {}, 'token'),
       /networks\/devnet\.json releases\.polkadot-sdk pins latest/
     );
   });
 
-  it('refuses an asset GitHub reports no sha256 for', async () => {
+  it('rejects an asset GitHub reports no sha256 for', async () => {
     digests['polkadot-aarch64-apple-darwin'] = null;
     try {
       await assert.rejects(
@@ -180,7 +180,7 @@ describe('checkedDownload', () => {
     fs.writeFileSync(dest(), 'polkadot w50');
   });
 
-  it('keeps the file in place when the download differs from the lock', async () => {
+  it('leaves the file in place when the download differs from the lock', async () => {
     served = { polkadot: 'rebuilt' };
     await assert.rejects(checkedDownload(lock, 'token')(release('weekly-w50'), 'polkadot', dest()), /the upstream release changed/);
     assert.equal(fs.readFileSync(dest(), 'utf-8'), 'polkadot w50');

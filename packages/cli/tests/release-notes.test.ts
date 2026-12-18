@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { pinChanges, releaseNotes } from '../src/commands/release-notes.js';
 import type { ReleaseLock } from '../src/lib/lock.js';
 
-// The shape `changeset version` writes for a fixed group where one changeset names both packages.
+// The shape `changeset version` writes for a fixed group where one changeset lists both packages.
 const CLI = `# @parity/ppn
 
 ## 0.21.0
@@ -104,7 +104,7 @@ describe('releaseNotes', () => {
     assert.doesNotMatch(notes('0.20.4'), /4d4d4d4/);
   });
 
-  it('says so when the version has no CHANGELOG entry', () => {
+  it('reports a version without a CHANGELOG entry', () => {
     const notes = releaseNotes({ version: '0.22.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
     assert.match(notes, /No CHANGELOG entry for 0\.22\.0/);
     assert.match(notes, /Every pin is the same as in the previous release/);
