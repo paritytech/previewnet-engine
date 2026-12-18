@@ -126,6 +126,7 @@ networks/                     # Network descriptors (see networks/README.md)
 
 config/
 ├── ports.env                 # Port configuration for all services
+├── release.lock.json         # Every pinned upstream release with its assets' sha256 (`ppn lock`)
 └── versions.env              # Shared toolchain versions (zombienet, kubo, postgres, design families)
 
 docs/
@@ -270,7 +271,7 @@ cat /tmp/zombie-*/alice-paseo-validator.log    # View specific node logs
 ### Release (`.github/workflows/release.yml`)
 
 - Runs when the Version Packages PR merges, and releases the version it set, only if `main` holds the files CI passed on that PR. A run from the Actions tab releases `main`'s version again after a failure. Also called by `zombienet-tests.yml` as a PR dry run
-- Writes `config/release.lock.json` (`ppn lock`), packs the deployable dist tarball, builds and pushes `paritytech/previewnet-engine`
+- Checks that the committed `config/release.lock.json` matches the pins (`ppn lock --check`), packs the deployable dist tarball, builds and pushes `paritytech/previewnet-engine`
 - Publishes `@parity/ppn-network-config` and `@parity/ppn` at the same version
 - Cuts a GitHub release with the CHANGELOG entries and the changed upstream pins as notes (`ppn release-notes`), and the lock as an asset; stable releases own `latest`
 - All-or-nothing: the release is cut last and only if npm published, so a failed publish

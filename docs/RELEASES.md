@@ -14,21 +14,25 @@ While the version is 0.x, a change to the deploy contract is a minor bump: the d
 
 1. Every push to `main` updates the Version Packages PR (`version-packages.yml`). It applies the pending changesets: the next version in both `package.json` files and the CHANGELOG entries. CI runs on it as on any PR, the release dry run included, so its notes show in that run's log.
 2. Merging it releases that version (`release.yml`). The release runs only when `main` holds the files CI tested on the PR's last commit, and only when CI passed there.
-3. The release locks the upstream releases, packs the tarball, builds and pushes the image, publishes both npm packages, and creates the GitHub release last.
+3. The release packs the tarball, builds and pushes the image, publishes both npm packages, and creates the GitHub release last. Releases run one at a time, and a release older than the newest one moves neither the Docker image's `latest` tag nor GitHub's latest release.
 
-When a release fails after its PR merged, fix the cause and run `Release` from the Actions tab on `main`. It releases the version in `packages/cli/package.json` once CI passed on that commit, and skips the npm publish when npm already has the version.
+The notes list the CHANGELOG entries of every version since the previous release, so a version that never got a release of its own still reaches them.
+
+When a release fails after its PR merged, fix the cause and run `Release` from the Actions tab on `main`. It releases the version in `packages/cli/package.json` once CI passed on that commit, and skips the npm publish when npm already has the version. It refuses while `main` has pending changesets, since `main` is then more than that version: the next Version Packages PR releases it instead.
 
 ## The release lock
 
-`ppn lock` writes `config/release.lock.json`: every GitHub release that a descriptor in `networks/` or `config/versions.env` pins, at its tag, with the sha256 GitHub reports for each asset. A release writes it once, ships it inside the tarball, the image and `@parity/ppn`, and attaches it to the GitHub release. It fails on a pin to `latest`, so a release, and the release dry run on every PR, needs exact tags.
+`config/release.lock.json` records every GitHub release that a descriptor in `networks/` (its `releases` and its `bite.doppelganger`) or `config/versions.env` pins, at its tag, with the sha256 GitHub reports for each asset. It is committed: run `ppn lock` after changing a pin. The `toml-drift-check` job runs `ppn lock --check`, which fails when the lock doesn't match the pins. `ppn lock` fails on a pin to `latest`, so every pin needs an exact tag.
 
-`ppn fetch` checks every release asset it downloads against the lock when the install has one. It fails when an asset differs from the locked sha256 or was not in the locked release, and deletes the download. A pin overridden after the release (`--release`, `--binary` or a deployment overlay) points at a release the lock doesn't cover: `ppn fetch` downloads it and prints that it is not verified. A checkout has no lock, so `ppn fetch` checks nothing there.
+CI fetches against the committed lock, and a release ships the same file inside the tarball, the image and `@parity/ppn`, and attaches it to the GitHub release.
+
+`ppn fetch`, and `ppn bite` for the doppelganger, check every release asset they download against the lock. A download that differs from the locked sha256, or that was not in the locked release, fails and leaves the file that was there in place. A file from an earlier fetch is reused only when that fetch checked it against the same locked sha256. A pin overridden with `--release`, `--binary` or a deployment overlay points at a release the lock doesn't cover: `ppn fetch` downloads it and prints that it is not verified.
 
 The lock doesn't cover what isn't a GitHub release asset: eturnal from eturnal.net, the dotNS `deployments/expected.json` and the DUB API reference that `ppn fetch` reads from those repositories at the pinned tag, and the fork bundles on the rolling `bites` release.
 
 ## Upstream pins
 
-Every pin names an exact tag. A pin with `"updates": "latest"` follows the release its repository marks latest: the `Update pins` workflow (`update-pins.yml`) runs `ppn update-pins` every day and opens a PR that moves those pins, with a changeset that lists the moves. It doesn't move a pin to a release that lacks an asset the network fetches from it on Linux x86_64 or macOS arm64, which happens when an upstream build is published partially. A newer set of moves closes the PR it replaces, and a PR a maintainer closed is not opened again until an upstream release moves again.
+Every pin names an exact tag. A pin with `"updates": "latest"` follows the release its repository marks latest: the `Update pins` workflow (`update-pins.yml`) runs `ppn update-pins` every day and opens a PR that moves those pins and updates the lock, with a changeset that lists the moves. It doesn't move a pin to a release that lacks an asset the network fetches from it on Linux x86_64 or macOS arm64, which happens when an upstream build is published partially. A newer set of moves closes the PR it replaces, and a PR a maintainer closed is not opened again until an upstream release moves again.
 
 ## What a release doesn't build
 

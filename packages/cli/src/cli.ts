@@ -305,8 +305,8 @@ export function buildProgram(): Command {
     .summary('which ppn this is, and where it came from')
     .description(
       'The version, how it was installed, and the roots it resolved — what a bug report needs\n' +
-        'and what `--version` alone cannot say, since a checkout carries the placeholder the\n' +
-        'release rewrites at publish.'
+        'and what `--version` alone cannot say, since a checkout carries the last release\'s\n' +
+        'version.'
     )
     .option('--json', 'machine-readable output')
     .action(async (opts: { json?: boolean }) => {
