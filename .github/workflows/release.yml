@@ -1,41 +1,28 @@
 name: Release
 
-# The stable channel: a deliberate, semver-tagged release carrying the deployable dist
-# tarball, its changelog and the Docker image. These own GitHub `latest`, which is what a
-# deploy installs and what an unpinned `docker run` gets.
+# The stable channel: one version for the deployable dist tarball, the Docker image, both npm
+# packages and the GitHub release. These own GitHub `latest`, which is what a deploy installs
+# and what an unpinned `docker run` gets. Merging the Version Packages PR
+# (version-packages.yml) releases the version it set; see docs/RELEASES.md.
 #
 # Fork bundles are NOT here — they live on the rolling `bites` pre-release that
 # nightly-bites.yml refreshes, so bundle churn never moves `latest`.
-#
-# There is no cron: a release is a decision, not a clock. The old timestamped nightly and
-# the mirror-binaries job (verbatim copies of upstream artifacts, for pre-workspace installs
-# that pinned the old repo) both retired with the engine split.
 on:
+  push:
+    branches: [main]
+    # The Version Packages PR always changes it.
+    paths: [packages/cli/package.json]
+  # Releases main's version again, for a release that failed after its PR merged.
   workflow_dispatch:
-    inputs:
-      version:
-        description: Semver tag to release, e.g. v0.4.1
-        type: string
-        required: true
-      publish:
-        description: Push the image and cut the release (uncheck for a dry run)
-        type: boolean
-        default: true
   # Called by zombienet-tests as a PR gate: the whole thing runs, nothing is published.
   workflow_call:
     inputs:
-      version:
-        description: >-
-          Semver tag to release. Omitted by the PR dry run, which needs a tag to build
-          with but publishes nothing.
-        type: string
-        required: false
       publish:
         description: >-
-          Push the image and cut the release. False runs the whole thing and publishes
-          nothing — what a PR uses to find out that a release would have worked.
+          False runs the whole release and publishes nothing, which is how a PR finds out
+          that a release would have worked.
         type: boolean
-        default: true
+        required: true
     outputs:
       tag:
         description: The tag this release was published under.
@@ -44,30 +31,27 @@ on:
 concurrency:
   # Named for this file, not `github.workflow` — which, in a reusable workflow, is the
   # *caller's* name, so a caller with the same expression would queue behind the run it is
-  # waiting for and neither would start. `publish` is part of the group so a dry run and a
-  # real release on the same ref do not cancel each other.
-  group: release-${{ github.ref }}-${{ inputs.publish }}
-  cancel-in-progress: true
+  # waiting for and neither would start. A PR's dry run replaces the previous one; a release
+  # has a group of its own and is never cancelled.
+  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
 
   # ==========================================================================
-  # Prepare: generate the release tag (lightweight, runs first)
-  #
-  # Node binaries and every runtime are pinned in config/versions.env and pulled
-  # from the release of the repo that builds them, so nothing here compiles
-  # them. See `ppn fetch`.
+  # Prepare: decide whether this run releases, and under which tag
   # ==========================================================================
   prepare:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      pull-requests: read
+      actions: read
     outputs:
-      tag: ${{ steps.tag.outputs.tag }}
-      # 'true' unless a caller asked for a dry run. A string, because job outputs always are:
-      # every consumer compares against 'true' rather than relying on truthiness.
-      publish: ${{ inputs.publish == true && 'true' || 'false' }}
-      pins: ${{ steps.pins.outputs.pins }}
+      tag: ${{ steps.plan.outputs.tag }}
+      # 'true' or 'false', because job outputs are strings: every consumer compares against
+      # 'true' rather than relying on truthiness.
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -80,73 +64,63 @@ jobs:
       - name: Validate port configuration
         run: bash scripts/validate-ports.sh
 
-      # The tag is stated, not generated: semver is the contract for the dist channel, and
-      # the changelog below is cut against it. A dry run has no version to state, so it gets
-      # a throwaway that never reaches a release.
-      - name: Resolve release tag
-        id: tag
+      # A push releases only the merge of the Version Packages PR, and only when it has the
+      # same files CI passed on that PR. From the Actions tab, it releases main once CI passed
+      # on it. Without a tag, the jobs below don't run.
+      - name: Decide the release
+        id: plan
         env:
-          VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ -z "$VERSION" ]; then
-            if [ "${{ inputs.publish }}" = "true" ]; then
-              echo "::error::version is required to publish a release"
-              exit 1
-            fi
-            echo "tag=v0.0.0-dryrun" >> "$GITHUB_OUTPUT"
+          set -euo pipefail
+          version=$(jq -r .version packages/cli/package.json)
+          if [ "$PUBLISH" = false ]; then
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::version '$VERSION' is not vMAJOR.MINOR.PATCH[-prerelease]"
+          if [ "$REF" != refs/heads/main ]; then
+            echo "::error::A release comes from main, not $REF"
             exit 1
           fi
-          if gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::$VERSION already exists"
-            exit 1
-          fi
-          echo "tag=$VERSION" >> "$GITHUB_OUTPUT"
 
-      # Rendered into the release notes so a release records exactly which upstream
-      # artifacts it was assembled from. Every chain's binary and runtime is pinned
-      # per network in networks/*.json; previewnet is what a release is built for.
-      - name: Collect upstream pins
-        id: pins
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # A `latest` pin is resolved to the tag it means *right now*, and the notes record
-          # that. "individuality: latest" says nothing a week later — these notes are parsed,
-          # and the whole point of the section is which exact artifacts this release was
-          # assembled from. Same fallback as lib/github.ts: a repo publishing only
-          # prereleases has no /releases/latest, so take its newest release.
-          resolve_tag() {
-            if [ "$2" != latest ]; then echo "$2"; return; fi
-            local t
-            if t=$(gh api "repos/$1/releases/latest" --jq .tag_name 2>/dev/null); then
-              echo "$t"
-            else
-              gh api "repos/$1/releases?per_page=1" --jq '.[0].tag_name'
+          tested=$SHA
+          if [ "$EVENT" = push ]; then
+            head=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq ".[]
+              | select(.merge_commit_sha == \"$SHA\" and .head.ref == \"changeset-release/main\" and .head.repo.full_name == \"$GH_REPO\")
+              | .head.sha")
+            if [ -z "$head" ]; then
+              echo "$SHA is not the merge of the Version Packages PR, so it releases nothing."
+              exit 0
             fi
-          }
-          {
-            echo 'pins<<PINS_EOF'
-            jq -r '.releases | to_entries | sort_by(.key)[] | "\(.key) \(.value.repo) \(.value.tag)"' networks/previewnet.json \
-              | while read -r key repo tag; do
-                resolved=$(resolve_tag "$repo" "$tag")
-                if [ -z "$resolved" ]; then
-                  echo "::error::could not resolve $key ($repo@$tag)" >&2
-                  exit 1
-                fi
-                suffix=""
-                [ "$tag" = latest ] && suffix=" — resolved from \`latest\` at release time"
-                echo "- $key: [\`$resolved\`](https://github.com/$repo/releases/tag/$resolved)$suffix"
-              done
-            jq -r '"- doppelganger (bite only): `\(.bite.doppelganger.tag)`"' networks/previewnet.json
-            echo
-            echo 'Per-chain bindings: [`networks/previewnet.json`](${{ github.server_url }}/${{ github.repository }}/blob/main/networks/previewnet.json)'
-            echo 'PINS_EOF'
-          } >> "$GITHUB_OUTPUT"
+            tree() { gh api "repos/$GH_REPO/commits/$1" --jq .commit.tree.sha; }
+            if [ "$(tree "$SHA")" != "$(tree "$head")" ]; then
+              echo "::error::main changed between the Version Packages PR's last commit and its merge, so CI didn't test what merged. Run Release from the Actions tab once CI passed on main."
+              exit 1
+            fi
+            tested=$head
+          fi
+
+          ci=$(gh run list --workflow zombienet-tests.yml --commit "$tested" --limit 1 --json conclusion --jq '.[0].conclusion // "missing"')
+          if [ "$ci" != success ]; then
+            echo "::error::Zombienet Integration Tests is '${ci:-running}' on $tested, so v$version is not released."
+            exit 1
+          fi
+          if ! grep -qx "## $version" packages/cli/CHANGELOG.md; then
+            echo "::error::packages/cli/CHANGELOG.md has no entry for $version."
+            exit 1
+          fi
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::v$version is already released."
+            exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
 
   # ==========================================================================
@@ -157,6 +131,7 @@ jobs:
   # ==========================================================================
   build-dist:
     needs: [prepare]
+    if: needs.prepare.outputs.tag != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -170,23 +145,48 @@ jobs:
       - name: Build the workspace
         run: make build
 
-      # The tarball carries these package.json files verbatim, so without this a deployed
-      # tree reports whatever version was last committed while npm reports the real one.
-      # Safe after install: the lockfile records `workspace:*` and a link, not a version.
-      - name: Stamp the release version
+      # The tarball, the image and the npm package all carry this one file, so all three
+      # fetch the same bytes.
+      - name: Lock the upstream releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node bin/ppn.mjs lock
+
+      - name: Package
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          for pkg in . packages/network-config packages/cli; do
-            (cd "$pkg" && npm pkg set version="${TAG#v}")
-          done
-
-      - name: Package
-        run: |
           mkdir -p artifacts
-          node bin/ppn.mjs dist \
-            --version "${{ needs.prepare.outputs.tag }}" \
-            --out "artifacts/ppn-dist-${{ needs.prepare.outputs.tag }}.tar.gz"
+          node bin/ppn.mjs dist --version "$TAG" --out "artifacts/ppn-dist-$TAG.tar.gz"
+
+      - name: Write the release notes
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          previous=()
+          last=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -n "$last" ] && gh release download "$last" --pattern release.lock.json --dir "$RUNNER_TEMP/previous"; then
+            previous=(--previous-lock "$RUNNER_TEMP/previous/release.lock.json")
+          fi
+          {
+            node bin/ppn.mjs release-notes "${TAG#v}" "${previous[@]}"
+            echo
+            echo '## Docker'
+            echo
+            echo '```bash'
+            echo "docker run -p 10000-10030:10000-10030 -p 8545:8545 paritytech/previewnet-engine:$TAG"
+            echo '```'
+          } > artifacts/notes.md
+          cat artifacts/notes.md
+
+      - name: Upload the lock
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-lock
+          path: config/release.lock.json
 
       - name: Upload dist
         # Only create-release consumes this, so a dry run has nothing to hand it.
@@ -194,16 +194,17 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ppn-dist
-          path: artifacts/ppn-dist-*.tar.gz
+          path: |
+            artifacts/ppn-dist-*.tar.gz
+            artifacts/notes.md
 
 
-  # ==========================================================================
-  # Build DotNS Genesis Contracts (runs in PARALLEL with runtimes/binaries)
   # ==========================================================================
   # Build and Push Docker Image
   # ==========================================================================
   build-docker:
-    needs: prepare
+    needs: [prepare, build-dist]
+    if: needs.prepare.outputs.tag != ''
     # `ppn fetch` runs the bundled Postgres, which needs libxml2.so.2: Ubuntu 26.04 has none,
     # and the image itself is 24.04.
     runs-on: ubuntu-24.04
@@ -227,6 +228,13 @@ jobs:
       - name: Build the workspace
         run: make build
 
+      # `ppn fetch` checks every download against it, and the image ships it in config/.
+      - name: Download the lock
+        uses: actions/download-artifact@v8
+        with:
+          name: release-lock
+          path: config
+
       # No app token here: every artifact `ppn fetch` pulls lives in a public repo, and the
       # fork bundles live on this repo's own rolling `bites` release, which the default
       # GITHUB_TOKEN reads. That is also what lets a fork PR run this job unchanged.
@@ -240,15 +248,6 @@ jobs:
 
       - name: List bin contents
         run: ls -la bin/
-
-      # The CLI in the image reports the version these package.json files carry.
-      - name: Stamp the release version
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-        run: |
-          for pkg in . packages/network-config packages/cli; do
-            (cd "$pkg" && npm pkg set version="${TAG#v}")
-          done
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -276,21 +275,6 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USER }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      # `:latest` only from main, for the same reason create-release marks a branch build a
-      # prerelease: it is what an unpinned `docker run paritytech/previewnet-engine` gets. Tagging it from any
-      # ref made a test release from a branch the image every consumer pulls — silently, since
-      # the GitHub release beside it was correctly marked prerelease. The timestamped tag is
-      # always pushed, so a branch build is still installable by name.
-      - name: Docker tags
-        id: docker-tags
-        run: |
-          {
-            echo 'tags<<TAGS_EOF'
-            [ "${{ github.ref_name }}" = main ] && echo 'docker.io/paritytech/previewnet-engine:latest'
-            echo 'docker.io/paritytech/previewnet-engine:${{ needs.prepare.outputs.tag }}'
-            echo 'TAGS_EOF'
-          } >> "$GITHUB_OUTPUT"
-
       # Built either way — a Dockerfile that no longer builds is exactly what a dry run is
       # for. Only the push is conditional.
       - name: Build and push
@@ -298,7 +282,9 @@ jobs:
         with:
           context: .
           push: ${{ needs.prepare.outputs.publish == 'true' && steps.creds.outputs.have == 'true' }}
-          tags: ${{ steps.docker-tags.outputs.tags }}
+          tags: |
+            docker.io/paritytech/previewnet-engine:latest
+            docker.io/paritytech/previewnet-engine:${{ needs.prepare.outputs.tag }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -373,15 +359,16 @@ jobs:
       - name: Verify the publish surface
         run: pnpm --filter @parity/ppn test
 
-      - name: Set versions
-        run: |
-          for pkg in packages/network-config packages/cli; do
-            (cd "$pkg" && npm pkg set version="$VERSION")
-          done
-          # The CLI's dependency on the library is `workspace:*`; `pnpm pack` below rewrites it
-          # to the concrete version. npm would publish the protocol verbatim and every install
-          # would fail with EUNSUPPORTEDPROTOCOL, which is why packing uses pnpm, not npm.
+      # @parity/ppn ships config/, so an npm install checks its downloads against the lock too.
+      - name: Download the lock
+        uses: actions/download-artifact@v8
+        with:
+          name: release-lock
+          path: config
 
+      # The CLI's dependency on the library is `workspace:*`; `pnpm pack` rewrites it to the
+      # concrete version. npm would publish the protocol verbatim and every install would fail
+      # with EUNSUPPORTEDPROTOCOL, which is why packing uses pnpm, not npm.
       - name: Pack
         run: |
           mkdir -p packs
@@ -445,11 +432,17 @@ jobs:
     permissions:
       contents: write
     steps:
-      # What the server installs. Without it a deploy has nothing to pin to.
+      # The deployable build, which a deploy pins to, and the release notes.
       - name: Download the deployable build
         uses: actions/download-artifact@v8
         with:
           name: ppn-dist
+          path: release/
+
+      - name: Download the lock
+        uses: actions/download-artifact@v8
+        with:
+          name: release-lock
           path: release/
 
       - name: List release artifacts
@@ -460,46 +453,8 @@ jobs:
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: Release ${{ needs.prepare.outputs.tag }}
-          body: |
-            The engine's deployable build.
-
-            Node binaries and every chain runtime are **not** built here — they are
-            pinned in [`config/versions.env`](${{ github.server_url }}/${{ github.repository }}/blob/main/config/versions.env)
-            and downloaded by `ppn fetch` from the release of the repo that
-            builds each one. This release only carries what has no upstream home.
-
-            ## Docker
-
-            ```bash
-            docker run -p 10000-10030:10000-10030 -p 8545:8545 paritytech/previewnet-engine:${{ needs.prepare.outputs.tag }}
-            ```
-
-            ## Upstream Pins
-
-            ${{ needs.prepare.outputs.pins }}
-
-            DotNS is **not** built here either — since dotns v0.5.6-rc1 its release carries
-            the pallet-revive genesis, and `ppn fetch` takes it from the tag
-            `config/versions.env` pins.
-
-            ## Device Uniqueness Backend
-
-            Not built here — `ppn fetch` takes the `dub` binary from
-            [device-uniqueness-backend-community](https://github.com/paritytech/device-uniqueness-backend-community)'s
-            own release at the tag `config/versions.env` pins, and every service is a
-            `--role` of it: `dub-api` (all-in-one), `device-attestation-chain-writer`,
-            `registration-queue` and `invite-tickets-pool`.
-
-            ## Fork bundles
-
-            Not here: they live on the rolling [`bites`](${{ github.server_url }}/${{ github.repository }}/releases/tag/bites)
-            pre-release, refreshed nightly, which is where `ppn fork fetch-bundle` reads them.
-          files: release/*
+          body_path: release/notes.md
+          files: |
+            release/ppn-dist-*.tar.gz
+            release/release.lock.json
           draft: false
-          # The changelog: what merged since the previous stable tag.
-          generate_release_notes: true
-          # A release cut from anywhere but main is a prerelease, so it never becomes `latest`.
-          # `latest` is what every consumer's `ppn fetch` resolves to (config/versions.env) and
-          # what a deploy installs by default — a branch build must be installable by tag
-          # without becoming everybody's default.
-          prerelease: ${{ github.ref_name != 'main' }}

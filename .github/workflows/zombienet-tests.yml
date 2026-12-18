@@ -43,8 +43,7 @@ jobs:
   # that would have failed fails here instead, on the PR, where it is cheap to fix.
   # See release.yml's `publish` input.
   release-dry-run:
-    # Pull requests only: a release is a deliberate dispatch, so there is nothing on main for
-    # this to get ahead of.
+    # Pull requests only: on main, release.yml runs for real when the Version Packages PR merges.
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/release.yml
     with:

@@ -1,6 +1,6 @@
 {
   "name": "@parity/ppn",
-  "version": "0.1.0",
+  "version": "0.20.1",
   "type": "module",
   "description": "Spin up a local Polkadot ecosystem: fetch, generate, fork and run a network",
   "bin": {
