@@ -32,7 +32,7 @@ concurrency:
   # Named for this file, not `github.workflow` — which, in a reusable workflow, is the
   # *caller's* name, so a caller with the same expression would queue behind the run it is
   # waiting for and neither would start. A PR's dry run replaces the previous one; publishing
-  # runs share one group, so two versions never publish at once. GitHub keeps one pending run
+  # runs share one group, so two versions never publish at once. GitHub allows one pending run
   # per group and cancels it when another queues: a release cancelled that way shows as
   # cancelled, and running Release from the Actions tab publishes it.
   group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
@@ -282,7 +282,8 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USER }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      - name: Refuse an outdated release
+      - name: Require the newest release
+        if: ${{ needs.prepare.outputs.publish == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -353,7 +354,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Refuse an outdated release
+      - name: Require the newest release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -448,7 +449,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
 
-      - name: Refuse an outdated release
+      - name: Require the newest release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
