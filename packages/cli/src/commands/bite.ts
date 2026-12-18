@@ -30,7 +30,8 @@ import {
 } from '@parity/ppn-network-config';
 import { blake2AsHex } from '@polkadot/util-crypto';
 import { githubToken, downloadUrl, fetchRelease } from '../lib/github.js';
-import { checkedDownload, readLock } from '../lib/lock.js';
+import { checkedDownload, readLock, releaseId } from '../lib/lock.js';
+import { sha256 } from '../lib/provenance.js';
 import { extractTarGz, extractZip, withTempDir } from '../lib/archive.js';
 import { forkBundleName, forkBundleAsset, forkBundleAssets } from '../lib/fork-bundle-name.js';
 import { resolveTopology, topologyFlags } from '../fork/topology.js';
@@ -286,19 +287,26 @@ export async function ensureDoppelganger(net: NetworkDef, binDir: string): Promi
 
   const dir = path.join(binDir, 'dg');
   const binaries = ['doppelganger', 'doppelganger-parachain', 'polkadot-execute-worker', 'polkadot-prepare-worker'];
-  if (binaries.every((b) => fs.existsSync(path.join(dir, b)))) {
+  // Asset naming follows doppelganger-wrapper's own release workflow, which differs from
+  // the polkadot-sdk convention.
+  const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
+  const lock = readLock(REPO);
+  // With a lock, a file on disk counts only when it is the locked build of this pin.
+  const locked = lock?.assets[releaseId(dg)];
+  const current = (bin: string) => {
+    const file = path.join(dir, bin);
+    return fs.existsSync(file) && (!locked || sha256(file) === locked[`${bin}${suffix}`]);
+  };
+  if (binaries.every(current)) {
     console.log(`✓ doppelganger ${dg.tag} present in ${dir}`);
     return dir;
   }
 
-  // Asset naming follows doppelganger-wrapper's own release workflow, which differs from
-  // the polkadot-sdk convention.
-  const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
   fs.mkdirSync(dir, { recursive: true });
   console.log(`Fetching doppelganger ${dg.tag} from ${dg.repo}`);
   const token = githubToken();
   const release = await fetchRelease(dg.repo, dg.tag, token);
-  const download = checkedDownload(readLock(REPO), token);
+  const download = checkedDownload(lock, token);
   for (const bin of binaries) {
     const dest = path.join(dir, bin);
     if (!(await download(release, `${bin}${suffix}`, dest))) {
