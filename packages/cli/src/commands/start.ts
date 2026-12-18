@@ -351,16 +351,8 @@ async function ensureDeps(netDef: NetworkDef, opts: StartOptions, binDir: string
     const m = JSON.parse(fs.readFileSync(path.join(forkDir, 'manifest.json'), 'utf-8'));
     const packed = fs.readdirSync(path.join(forkDir, 'snapshots')).filter((f) => f.endsWith('.tgz'));
     console.log(`✓ fork bundle present (bitten ${m.bittenAt}, ${packed.length} snapshots)`);
-    // The authorization is state inside the snapshot, so the blob staged for it is fixed at
-    // bite time: a different --upgrade needs a new bite, not a new start.
     for (const [chain, u] of Object.entries(m.seededUpgrades ?? {}) as [string, { codeHash: string }][]) {
       console.log(`  ${chain}: runtime ${u.codeHash.slice(0, 16)}… authorized — \`ppn upgrade ${chain}\` enacts it`);
-    }
-    if (opts.upgrades?.length) {
-      throw new Error(
-        `--upgrade changes what the bite authorizes, and this bundle is already bitten.\n` +
-          `       Re-bite with it: ppn start ${netDef.name} --fork --fresh-bite ${opts.upgrades.map((u) => `--upgrade ${u}`).join(' ')}`
-      );
     }
   } else {
     // No published bundle for this network is the normal case for one CI has never
@@ -515,6 +507,15 @@ export async function start(args: string[], opts: StartOptions = {}): Promise<vo
     throw new Error(
       `${name} cannot start from genesis — it is fork-only.\n` +
         `       ppn start ${name} --fork`
+    );
+  }
+
+  // The bite authorizes the runtime while it imports state, so neither a bundle on disk nor a
+  // published one can take an --upgrade.
+  if (opts.upgrades?.length && !opts.freshBite) {
+    throw new Error(
+      `--upgrade changes what the bite authorizes, so it needs a fresh bite.\n` +
+        `       Re-bite with it: ppn start ${name} --fork --fresh-bite ${opts.upgrades.map((u) => `--upgrade ${u}`).join(' ')}`
     );
   }
 

@@ -48,6 +48,22 @@ describe('start network selection', () => {
     }
   });
 
+  // A published bundle has no runtime authorized, so a fork started from one would run the
+  // live runtime instead of the one under test.
+  it('refuses --upgrade without a fresh bite, before fetching anything', async () => {
+    const saved = process.env.PPN_NETWORK;
+    try {
+      const { start } = await import('../src/commands/start.js');
+      await assert.rejects(
+        () => start(['westend'], { fork: true, upgrades: ['people=people.wasm'] }),
+        /ppn start westend --fork --fresh-bite --upgrade people=people\.wasm/
+      );
+    } finally {
+      if (saved === undefined) delete process.env.PPN_NETWORK;
+      else process.env.PPN_NETWORK = saved;
+    }
+  });
+
   it('start() exports its network argument as PPN_NETWORK', async () => {
     const saved = process.env.PPN_NETWORK;
     delete process.env.PPN_NETWORK;
