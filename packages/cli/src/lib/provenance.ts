@@ -115,13 +115,17 @@ export function reusable(
   file: string,
   locked?: string
 ): string | null {
-  if (!prev) return null;
-  const known = [...(prev.binaries ?? []), ...(prev.runtimes ?? []), ...(prev.toolchain ?? [])]
-    .find((a) => a.name === name);
+  const known = stampedArtifact(prev, name);
   if (!known || known.resolved !== resolved || known.locked !== locked) return null;
   if (!fs.existsSync(file)) return null;
   const actual = sha256(file);
   return actual === known.sha256 ? actual : null;
+}
+
+/** The artifact a stamp records under `name`, in any of its three groups. */
+export function stampedArtifact(prev: Provenance | null, name: string): ProvenanceArtifact | undefined {
+  if (!prev) return undefined;
+  return [...(prev.binaries ?? []), ...(prev.runtimes ?? []), ...(prev.toolchain ?? [])].find((a) => a.name === name);
 }
 
 export function writeProvenance(binDir: string, network: string, inputs: StampInput[]): void {

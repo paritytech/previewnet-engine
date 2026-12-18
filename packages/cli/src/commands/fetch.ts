@@ -39,7 +39,7 @@ import {
   type Release,
 } from '../lib/github.js';
 import { extractTarGz, extractZip, findFile, withTempDir } from '../lib/archive.js';
-import { writeProvenance, readProvenance, reusable, type StampInput } from '../lib/provenance.js';
+import { writeProvenance, readProvenance, reusable, stampedArtifact, type StampInput } from '../lib/provenance.js';
 import { LOCK_FILE, checkedDownload, readLock, type Download } from '../lib/lock.js';
 import { archiveAsset, companionBinaries, currentPlatform } from '../lib/platform.js';
 import { ETURNAL_BREW_INSTALL, brewEturnalVersion, eturnalCtl, eturnalDist } from '../lib/eturnal.js';
@@ -151,7 +151,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   fs.mkdirSync(sharedDest, { recursive: true });
 
   if (opts.ifNeeded) {
-    const absent = whatIsMissing(net, nodeDest, sharedDest);
+    const absent = whatIsMissing(net, nodeDest, sharedDest, versions);
     if (absent.length === 0) {
       // A file: pin can point at a newer build than the copy present, so fetch copies it anyway.
       // The next full fetch refreshes its provenance stamp.
@@ -193,7 +193,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   };
 
   const lock = readLock(REPO);
-  if (lock) console.log(`Checking downloads against ${LOCK_FILE}\n`);
+  console.log(lock ? `Checking downloads against ${LOCK_FILE}\n` : `No ${LOCK_FILE}, so downloads are not verified\n`);
   const download = checkedDownload(lock, token);
 
   // What actually landed, recorded next to the binaries — see lib/provenance.ts.
@@ -567,27 +567,38 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
 }
 
 /**
- * Everything the descriptor declares that is not on disk yet. An empty result means a
- * fetch would be a no-op, which is what `--if-needed` checks — rather than probing for
- * one filename and hoping it stands for the rest.
+ * Everything the descriptor declares that is not on disk yet, or is on disk from another pin or
+ * unchecked against the lock. An empty result means a fetch would be a no-op, which is what
+ * `--if-needed` checks — rather than probing for one filename and hoping it stands for the rest.
  */
 function whatIsMissing(
   net: ReturnType<typeof loadCurrentNetwork>,
   nodeDest: string,
-  sharedDest: string
+  sharedDest: string,
+  versions: Record<string, string>
 ): string[] {
-  const gone = (dir: string, file: string) => {
+  const previous = readProvenance(nodeDest);
+  const lock = readLock(REPO);
+  const outdated = (name: string, repo: string, tag: string) => {
+    if (localPin(repo)) return false;
+    const entry = stampedArtifact(previous, name);
+    if (!entry || entry.pinned !== tag) return true;
+    // The stamp's hash is the lock's for one asset of the release when the fetch checked it.
+    const locked = lock?.assets[`${repo}@${entry.resolved}`];
+    return locked !== undefined && !Object.values(locked).includes(entry.locked ?? '');
+  };
+  const gone = (dir: string, file: string, repo: string, tag: string) => {
     const p = path.join(dir, file);
-    return !fs.existsSync(p) || fs.statSync(p).size === 0;
+    return !fs.existsSync(p) || fs.statSync(p).size === 0 || outdated(file, repo, tag);
   };
   const out: string[] = [];
   for (const b of networkBinaries(net)) {
-    for (const file of [b.name, ...companionBinaries(b.name)]) if (gone(nodeDest, file)) out.push(file);
+    for (const file of [b.name, ...companionBinaries(b.name)]) if (gone(nodeDest, file, b.repo, b.tag)) out.push(file);
   }
-  for (const r of networkRuntimes(net)) if (gone(nodeDest, r.file)) out.push(r.file);
-  if (gone(sharedDest, 'zombie-cli')) out.push('zombie-cli');
+  for (const r of networkRuntimes(net)) if (gone(nodeDest, r.file, r.repo, r.tag)) out.push(r.file);
+  if (gone(sharedDest, 'zombie-cli', versions.ZOMBIENET_REPO, versions.ZOMBIENET_VERSION)) out.push('zombie-cli');
   // One binary now, so its absence is one entry rather than four.
-  if (gone(sharedDest, IDENTITY_BINARY)) out.push(IDENTITY_BINARY);
+  if (gone(sharedDest, IDENTITY_BINARY, versions.DUB_REPO, versions.DUB_TAG)) out.push(IDENTITY_BINARY);
   if (runsTurnRelay(net) && !eturnalCtl(sharedDest)) out.push('eturnal');
   if (!fs.existsSync(path.join(WS, 'design-families'))) out.push('design-families/');
   return out;
