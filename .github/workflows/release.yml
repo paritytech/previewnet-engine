@@ -31,9 +31,9 @@ on:
 concurrency:
   # Named for this file, not `github.workflow` — which, in a reusable workflow, is the
   # *caller's* name, so a caller with the same expression would queue behind the run it is
-  # waiting for and neither would start. A PR's dry run replaces the previous one; a release
-  # has a group of its own and is never cancelled.
-  group: release-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # waiting for and neither would start. A PR's dry run replaces the previous one; releases
+  # share one group and are never cancelled, so two versions never publish at once.
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -98,12 +98,20 @@ jobs:
               echo "$SHA is not the merge of the Version Packages PR, so it releases nothing."
               exit 0
             fi
-            tree() { gh api "repos/$GH_REPO/commits/$1" --jq .commit.tree.sha; }
-            if [ "$(tree "$SHA")" != "$(tree "$head")" ]; then
+            merged_tree=$(gh api "repos/$GH_REPO/commits/$SHA" --jq .commit.tree.sha)
+            tested_tree=$(gh api "repos/$GH_REPO/commits/$head" --jq .commit.tree.sha)
+            if [ "$merged_tree" != "$tested_tree" ]; then
               echo "::error::main changed between the Version Packages PR's last commit and its merge, so CI didn't test what merged. Run Release from the Actions tab once CI passed on main."
               exit 1
             fi
             tested=$head
+          else
+            # main's version describes main only while no changeset is waiting for the next one.
+            pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md)
+            if [ -n "$pending" ]; then
+              echo "::error::main has changesets no release carries yet, so main isn't v$version. Merge the Version Packages PR instead: its release notes include v$version's."
+              exit 1
+            fi
           fi
 
           ci=$(gh run list --workflow zombienet-tests.yml --commit "$tested" --limit 1 --json conclusion --jq '.[0].conclusion // "missing"')
@@ -115,7 +123,8 @@ jobs:
             echo "::error::packages/cli/CHANGELOG.md has no entry for $version."
             exit 1
           fi
-          if gh release view "v$version" >/dev/null 2>&1; then
+          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx "v$version" <<<"$released"; then
             echo "::error::v$version is already released."
             exit 1
           fi
@@ -145,12 +154,10 @@ jobs:
       - name: Build the workspace
         run: make build
 
-      # The tarball, the image and the npm package all carry this one file, so all three
-      # fetch the same bytes.
-      - name: Lock the upstream releases
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node bin/ppn.mjs lock
+      # The tarball, the image and the npm package all carry the committed lock CI fetched
+      # against, so all of them fetch the bytes CI tested.
+      - name: Check the release lock matches the pins
+        run: node bin/ppn.mjs lock --check
 
       - name: Package
         env:
@@ -166,13 +173,19 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          previous=()
+          args=()
           last=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
-          if [ -n "$last" ] && gh release download "$last" --pattern release.lock.json --dir "$RUNNER_TEMP/previous"; then
-            previous=(--previous-lock "$RUNNER_TEMP/previous/release.lock.json")
+          if [ -n "$last" ]; then
+            args=(--since "${last#v}")
+            git fetch --quiet --depth=1 origin tag "$last"
+            # Releases cut before the lock existed have none to compare with.
+            if git cat-file -e "$last:config/release.lock.json" 2>/dev/null; then
+              git show "$last:config/release.lock.json" > "$RUNNER_TEMP/previous.lock.json"
+              args+=(--previous-lock "$RUNNER_TEMP/previous.lock.json")
+            fi
           fi
           {
-            node bin/ppn.mjs release-notes "${TAG#v}" "${previous[@]}"
+            node bin/ppn.mjs release-notes "${TAG#v}" "${args[@]}"
             echo
             echo '## Docker'
             echo
@@ -181,12 +194,7 @@ jobs:
             echo '```'
           } > artifacts/notes.md
           cat artifacts/notes.md
-
-      - name: Upload the lock
-        uses: actions/upload-artifact@v7
-        with:
-          name: release-lock
-          path: config/release.lock.json
+          cp config/release.lock.json artifacts/
 
       - name: Upload dist
         # Only create-release consumes this, so a dry run has nothing to hand it.
@@ -197,13 +205,14 @@ jobs:
           path: |
             artifacts/ppn-dist-*.tar.gz
             artifacts/notes.md
+            artifacts/release.lock.json
 
 
   # ==========================================================================
   # Build and Push Docker Image
   # ==========================================================================
   build-docker:
-    needs: [prepare, build-dist]
+    needs: prepare
     if: needs.prepare.outputs.tag != ''
     # `ppn fetch` runs the bundled Postgres, which needs libxml2.so.2: Ubuntu 26.04 has none,
     # and the image itself is 24.04.
@@ -227,13 +236,6 @@ jobs:
       # `ppn fetch` lives in packages/cli; bin/ppn.mjs refuses to run until it is compiled.
       - name: Build the workspace
         run: make build
-
-      # `ppn fetch` checks every download against it, and the image ships it in config/.
-      - name: Download the lock
-        uses: actions/download-artifact@v8
-        with:
-          name: release-lock
-          path: config
 
       # No app token here: every artifact `ppn fetch` pulls lives in a public repo, and the
       # fork bundles live on this repo's own rolling `bites` release, which the default
@@ -275,6 +277,23 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USER }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
+      # Checked here rather than in prepare: re-running an older release's failed jobs reuses
+      # prepare's outputs, and must not move `:latest` back to that release.
+      - name: Is this the newest release?
+        id: newest
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          newest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -z "$newest" ] || [ "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # Built either way — a Dockerfile that no longer builds is exactly what a dry run is
       # for. Only the push is conditional.
       - name: Build and push
@@ -283,8 +302,8 @@ jobs:
           context: .
           push: ${{ needs.prepare.outputs.publish == 'true' && steps.creds.outputs.have == 'true' }}
           tags: |
-            docker.io/paritytech/previewnet-engine:latest
             docker.io/paritytech/previewnet-engine:${{ needs.prepare.outputs.tag }}
+            ${{ steps.newest.outputs.latest == 'true' && 'docker.io/paritytech/previewnet-engine:latest' || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -359,13 +378,6 @@ jobs:
       - name: Verify the publish surface
         run: pnpm --filter @parity/ppn test
 
-      # @parity/ppn ships config/, so an npm install checks its downloads against the lock too.
-      - name: Download the lock
-        uses: actions/download-artifact@v8
-        with:
-          name: release-lock
-          path: config
-
       # The CLI's dependency on the library is `workspace:*`; `pnpm pack` rewrites it to the
       # concrete version. npm would publish the protocol verbatim and every install would fail
       # with EUNSUPPORTEDPROTOCOL, which is why packing uses pnpm, not npm.
@@ -432,21 +444,31 @@ jobs:
     permissions:
       contents: write
     steps:
-      # The deployable build, which a deploy pins to, and the release notes.
+      # The deployable build, which a deploy pins to, the release notes and the lock.
       - name: Download the deployable build
         uses: actions/download-artifact@v8
         with:
           name: ppn-dist
           path: release/
 
-      - name: Download the lock
-        uses: actions/download-artifact@v8
-        with:
-          name: release-lock
-          path: release/
-
       - name: List release artifacts
         run: ls -la release/
+
+      # Same check as build-docker's, for GitHub's `latest`.
+      - name: Is this the newest release?
+        id: newest
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          newest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -z "$newest" ] || [ "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "latest=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
@@ -458,3 +480,4 @@ jobs:
             release/ppn-dist-*.tar.gz
             release/release.lock.json
           draft: false
+          make_latest: ${{ steps.newest.outputs.latest }}
