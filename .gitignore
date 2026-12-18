@@ -8,6 +8,8 @@ data/
 data-fork*/
 design-families/
 config/ports.local.env
+# Written by `ppn lock` in the release workflow, which ships it inside every artifact.
+config/release.lock.json
 node_modules/
 dist/
 *.tsbuildinfo

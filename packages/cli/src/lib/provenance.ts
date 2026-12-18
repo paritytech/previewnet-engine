@@ -46,7 +46,7 @@ export interface Provenance {
 
 export const PROVENANCE_FILE = 'provenance.json';
 
-function sha256(file: string): string {
+export function sha256(file: string): string {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 

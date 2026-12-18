@@ -12,6 +12,8 @@ export interface ReleaseAsset {
   name: string;
   url: string;
   size: number;
+  /** `sha256:<hex>`, as GitHub reports it. */
+  digest?: string | null;
 }
 
 export interface Release {

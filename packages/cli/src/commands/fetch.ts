@@ -41,6 +41,8 @@ import {
 } from '../lib/github.js';
 import { extractTarGz, extractZip, findFile, withTempDir } from '../lib/archive.js';
 import { writeProvenance, readProvenance, reusable, type StampInput } from '../lib/provenance.js';
+import { LOCK_FILE, readLock, releaseId, verifyAsset } from '../lib/lock.js';
+import { archiveAsset, companionBinaries, currentPlatform, type Platform } from '../lib/platform.js';
 import { ETURNAL_BREW_INSTALL, brewEturnalVersion, eturnalCtl, eturnalDist } from '../lib/eturnal.js';
 
 /**
@@ -66,14 +68,6 @@ function copyLocal(src: string, dest: string, what: string): void {
   const partial = `${dest}.partial`;
   fs.copyFileSync(src, partial);
   fs.renameSync(partial, dest);
-}
-
-/**
- * The binaries that must come from the same build as `name`: polkadot validates PVFs only
- * with its two workers, and rejects a worker from another build at spawn.
- */
-function companionBinaries(name: string): string[] {
-  return name === 'polkadot' ? ['polkadot-execute-worker', 'polkadot-prepare-worker'] : [];
 }
 
 export interface LocalBinaryCopy {
@@ -114,36 +108,7 @@ const WS = workspaceRoot();
 // DUB_TAG needs the pair below changed with it rather than just the tag.
 const IDENTITY_BINARY = 'dub';
 
-interface Platform {
-  /** Suffix on polkadot-sdk-style release assets; empty on Linux x86_64. */
-  suffix: string;
-  /** Rust target triple, for archives whose name embeds it. */
-  triple: string;
-  zombienet: string;
-  kubo: string;
-}
-
-function platform(): Platform {
-  const key = `${process.platform}-${process.arch}`;
-  switch (key) {
-    case 'darwin-arm64':
-      return {
-        suffix: '-aarch64-apple-darwin',
-        triple: 'aarch64-apple-darwin',
-        zombienet: 'zombie-cli-aarch64-apple-darwin',
-        kubo: 'darwin-arm64',
-      };
-    case 'linux-x64':
-      return {
-        suffix: '',
-        triple: 'x86_64-unknown-linux-gnu',
-        zombienet: 'zombie-cli-x86_64-unknown-linux-gnu',
-        kubo: 'linux-amd64',
-      };
-    default:
-      throw new Error(`unsupported platform: ${key} (PPN builds for linux-x64 and darwin-arm64)`);
-  }
-}
+type Download = (release: Release, asset: string, dest: string) => Promise<boolean>;
 
 const ok = (what: string) => console.log(`  ✓ ${what}`);
 /**
@@ -178,7 +143,7 @@ export interface FetchOptions {
 export async function run(args: string[], opts: FetchOptions = {}): Promise<void> {
   const binDirArg = args[0];
   const net = loadCurrentNetwork();
-  const plat = platform();
+  const plat = currentPlatform();
   const token = githubToken();
   const versions = readEnvFile(path.join(REPO, 'config', 'versions.env'));
 
@@ -228,6 +193,27 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     const key = `${repo}@${tag}`;
     if (!releases.has(key)) releases.set(key, await fetchRelease(repo, tag, token, wanted));
     return releases.get(key)!;
+  };
+
+  const lock = readLock(REPO);
+  if (lock) console.log(`Checking downloads against ${LOCK_FILE}\n`);
+  const unlocked = new Set<string>();
+  /** Download one release asset and, when this is a release with a lock, check it against the lock. */
+  const download: Download = async (rel, asset, dest) => {
+    if (!(await downloadAsset(rel, asset, dest, token))) return false;
+    if (!lock) return true;
+    let locked: boolean;
+    try {
+      locked = verifyAsset(lock, rel, asset, dest);
+    } catch (err) {
+      fs.rmSync(dest, { force: true });
+      throw err;
+    }
+    if (!locked && !unlocked.has(releaseId(rel))) {
+      unlocked.add(releaseId(rel));
+      console.log(`  ! ${releaseId(rel)} is not in ${LOCK_FILE}, so its assets are not verified`);
+    }
+    return true;
   };
 
   // What actually landed, recorded next to the binaries — see lib/provenance.ts.
@@ -280,9 +266,9 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       for (const name of [b.name, ...companionBinaries(b.name)]) {
         const dest = path.join(nodeDest, name);
         if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest })) current(name);
-        else if (name === b.name && b.archive) await fetchArchivedBinary(b, rel, nodeDest, plat, token);
+        else if (name === b.name && b.archive) await fetchArchivedBinary(b, rel, nodeDest, plat, download);
         // The asset name has the platform suffix; the local file name doesn't.
-        else if (await downloadAsset(rel, `${name}${plat.suffix}`, dest, token)) {
+        else if (await download(rel, `${name}${plat.suffix}`, dest)) {
           makeExecutable(dest);
           ok(name);
         } else missing(`${name}${plat.suffix}`, 'not in release');
@@ -314,7 +300,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       const rel = await release(r.repo, r.tag, wantedFrom.get(`${r.repo}@${r.tag}`));
       if (stamp({ kind: 'runtime', name: r.file, repo: r.repo, pinned: r.tag,
         resolved: rel.tag, file: path.join(nodeDest, r.file) })) { current(r.file); continue; }
-      if (await downloadAsset(rel, r.asset, path.join(nodeDest, r.file), token)) ok(r.file);
+      if (await download(rel, r.asset, path.join(nodeDest, r.file))) ok(r.file);
       else missing(r.asset, `not in ${r.repo} @ ${rel.tag}`);
     }
     console.log('');
@@ -337,7 +323,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     const genesisAsset = `dotns-genesis-${tld}.json`;
     const dotnsRel = await release(versions.DOTNS_REPO, versions.DOTNS_TAG, [genesisAsset]);
     console.log(`DotNS (${versions.DOTNS_REPO} @ ${dotnsRel.tag}):`);
-    if (await downloadAsset(dotnsRel, genesisAsset, path.join(nodeDest, genesisAsset), token)) {
+    if (await download(dotnsRel, genesisAsset, path.join(nodeDest, genesisAsset))) {
       ok(genesisAsset);
     } else missing(genesisAsset, `not in ${versions.DOTNS_REPO} @ ${dotnsRel.tag}`);
 
@@ -392,7 +378,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       pinned: identityTag, resolved: identityRelease.tag,
       file: path.join(sharedDest, IDENTITY_BINARY) });
     if (haveDub) current(IDENTITY_BINARY);
-    else if (await downloadAsset(identityRelease, asset, archivePath, token)) {
+    else if (await download(identityRelease, asset, archivePath)) {
       withTempDir((tmp) => {
         extractTarGz(archivePath, tmp);
         const found = findFile(tmp, IDENTITY_BINARY);
@@ -442,15 +428,14 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   // ---- shared toolchain, pinned in config/versions.env -------------------
   console.log(`Zombienet (${versions.ZOMBIENET_REPO} @ ${versions.ZOMBIENET_VERSION}):`);
   const zombie = path.join(sharedDest, 'zombie-cli');
-  const zombieUrl = `https://github.com/${versions.ZOMBIENET_REPO}/releases/download/${versions.ZOMBIENET_VERSION}/${plat.zombienet}`;
   // The three below are pinned to a literal version, not a moving tag, so pinned === resolved.
   if (stamp({ kind: 'toolchain', name: 'zombie-cli', repo: versions.ZOMBIENET_REPO,
     pinned: versions.ZOMBIENET_VERSION, resolved: versions.ZOMBIENET_VERSION, file: zombie })) {
     current('zombie-cli');
-  } else if (await downloadUrl(zombieUrl, zombie)) {
+  } else if (await download(await release(versions.ZOMBIENET_REPO, versions.ZOMBIENET_VERSION), plat.zombienet, zombie)) {
     makeExecutable(zombie);
     ok('zombie-cli');
-  } else missing('zombie-cli', zombieUrl);
+  } else missing('zombie-cli', `${plat.zombienet} not in ${versions.ZOMBIENET_REPO} @ ${versions.ZOMBIENET_VERSION}`);
   console.log('');
 
   console.log(`Kubo (${versions.KUBO_REPO} @ ${versions.KUBO_VERSION}):`);
@@ -470,7 +455,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
         stdio: 'ignore',
       });
     }
-  } else if (await downloadUrl(`https://github.com/${versions.KUBO_REPO}/releases/download/${versions.KUBO_VERSION}/${kuboArchive}`, kuboPath)) {
+  } else if (await download(await release(versions.KUBO_REPO, versions.KUBO_VERSION), kuboArchive, kuboPath)) {
     extractTarGz(kuboPath, sharedDest, { strip: 1, only: 'kubo/ipfs' });
     makeExecutable(path.join(sharedDest, 'ipfs'));
     fs.rmSync(kuboPath);
@@ -502,7 +487,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     file: path.join(pgDist, 'bin', 'postgres') });
   if (havePg) {
     current(`postgres-dist (${execFileSync(path.join(pgDist, 'bin', 'postgres'), ['--version'], { encoding: 'utf-8' }).trim()})`);
-  } else if (await downloadUrl(`https://github.com/${versions.POSTGRES_REPO}/releases/download/${versions.POSTGRES_VERSION}/${pgArchive}`, pgPath)) {
+  } else if (await download(await release(versions.POSTGRES_REPO, versions.POSTGRES_VERSION), pgArchive, pgPath)) {
     fs.rmSync(pgDist, { recursive: true, force: true });
     extractTarGz(pgPath, pgDist, { strip: 1 });
     fs.rmSync(pgPath);
@@ -571,7 +556,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   const dfDir = path.join(WS, 'design-families');
   const dfRelease = await release(versions.DESIGN_FAMILIES_REPO, versions.DESIGN_FAMILIES_VERSION);
   const dfZip = path.join(sharedDest, 'design-families.zip');
-  if (await downloadAsset(dfRelease, 'design-families.zip', dfZip, token)) {
+  if (await download(dfRelease, 'design-families.zip', dfZip)) {
     fs.rmSync(dfDir, { recursive: true, force: true });
     extractZip(dfZip, dfDir);
     fs.rmSync(dfZip);
@@ -629,15 +614,15 @@ async function fetchArchivedBinary(
   rel: Release,
   dest: string,
   plat: Platform,
-  token: string
+  download: Download
 ): Promise<void> {
   // The archive name embeds the resolved tag and the target triple. The binary sits under
   // a versioned directory inside, so it is extracted to a temp dir and force-moved:
   // overwriting matters, or a redeploy keeps running an older binary that then rejects
   // newer CLI flags.
-  const asset = b.archive!.replace('{tag}', rel.tag).replace('{triple}', plat.triple);
+  const asset = archiveAsset(b.archive!, rel.tag, plat);
   const archivePath = path.join(dest, asset);
-  if (!(await downloadAsset(rel, asset, archivePath, token))) {
+  if (!(await download(rel, asset, archivePath))) {
     missing(b.name, `${asset} not in ${rel.repo} @ ${rel.tag}`);
     return;
   }
