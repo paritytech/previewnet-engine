@@ -49,26 +49,23 @@ export function toolchainPins(versions: Record<string, string>): Record<string, 
 
 /** The pins a lock records for these networks and this toolchain. Fails on a `latest` pin. */
 export function lockedPins(nets: NetworkDef[], versions: Record<string, string>): LockedPins {
-  const pins: LockedPins = { networks: {}, toolchain: toolchainPins(versions) };
-  const sources: [string, LockedPin][] = Object.entries(pins.toolchain).map(([name, pin]) => [
-    `config/versions.env ${name}`,
-    pin,
-  ]);
+  const exact = (where: string, { repo, tag }: LockedPin): LockedPin => {
+    if (tag === 'latest') throw new Error(`${where} pins latest; a release needs an exact tag`);
+    return { repo, tag };
+  };
+  const pins: LockedPins = { networks: {}, toolchain: {} };
+  for (const [name, pin] of Object.entries(toolchainPins(versions))) {
+    pins.toolchain[name] = exact(`config/versions.env ${name}`, pin);
+  }
   for (const net of nets) {
     const releases: Record<string, LockedPin> = {};
-    for (const [key, { repo, tag }] of Object.entries(net.releases)) {
-      releases[key] = { repo, tag };
-      sources.push([`networks/${net.name}.json releases.${key}`, releases[key]]);
+    for (const [key, pin] of Object.entries(net.releases)) {
+      releases[key] = exact(`networks/${net.name}.json releases.${key}`, pin);
     }
     const doppelganger = net.bite.doppelganger;
-    if (doppelganger) {
-      releases['bite.doppelganger'] = { repo: doppelganger.repo, tag: doppelganger.tag };
-      sources.push([`networks/${net.name}.json bite.doppelganger`, releases['bite.doppelganger']]);
-    }
+    if (doppelganger) releases['bite.doppelganger'] = exact(`networks/${net.name}.json bite.doppelganger`, doppelganger);
     pins.networks[net.name] = releases;
   }
-  const latest = sources.find(([, pin]) => pin.tag === 'latest');
-  if (latest) throw new Error(`${latest[0]} pins latest; a release needs an exact tag`);
   return pins;
 }
 
@@ -83,9 +80,9 @@ export function flatPins(pins: LockedPins): Map<string, LockedPin> {
 }
 
 /**
- * The lock for these pins. A release `previous` already locked keeps its hashes, so an upstream
- * release that replaced an asset since is caught rather than relocked. Fails on a `latest` pin,
- * and on an asset GitHub reports no sha256 for.
+ * The lock for these pins. A release `previous` already locked retains its hashes, so an
+ * upstream release that replaced an asset since is caught rather than relocked. Fails on a
+ * `latest` pin, and on an asset GitHub reports no sha256 for.
  */
 export async function buildLock(
   nets: NetworkDef[],
@@ -126,10 +123,15 @@ export function lockDrift(lock: ReleaseLock, pins: LockedPins): string[] {
     if (pin && lockedPin && releaseId(pin) === releaseId(lockedPin)) continue;
     drift.push(`${key}: pinned ${pin ? releaseId(pin) : 'nowhere'}, locked ${lockedPin ? releaseId(lockedPin) : 'nowhere'}`);
   }
-  for (const pin of expected.values()) {
-    if (!lock.assets[releaseId(pin)]) drift.push(`${releaseId(pin)}: no asset hashes in the lock`);
+  for (const id of new Set([...expected.values()].map(releaseId))) {
+    if (!lock.assets[id]) drift.push(`${id}: no asset hashes in the lock`);
   }
   return drift;
+}
+
+/** The locked sha256 of each asset of `pin`'s release, or undefined when the lock doesn't cover it. */
+export function lockedAssets(lock: ReleaseLock | null, pin: LockedPin): Record<string, string> | undefined {
+  return lock?.assets[releaseId(pin)];
 }
 
 export function readLock(root: string): ReleaseLock | null {
@@ -144,7 +146,7 @@ export function readLock(root: string): ReleaseLock | null {
  */
 export function verifyAsset(lock: ReleaseLock, pin: LockedPin, asset: string, file: string): boolean {
   const id = releaseId(pin);
-  const assets = lock.assets[id];
+  const assets = lockedAssets(lock, pin);
   if (!assets) return false;
   const expected = assets[asset];
   if (!expected) throw new Error(`${asset} was not in ${id} when ${LOCK_FILE} was written`);

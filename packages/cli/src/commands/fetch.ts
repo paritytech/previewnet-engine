@@ -40,8 +40,8 @@ import {
 } from '../lib/github.js';
 import { extractTarGz, extractZip, findFile, withTempDir } from '../lib/archive.js';
 import { writeProvenance, readProvenance, reusable, stampedArtifact, type StampInput } from '../lib/provenance.js';
-import { LOCK_FILE, checkedDownload, readLock, type Download } from '../lib/lock.js';
-import { archiveAsset, companionBinaries, currentPlatform } from '../lib/platform.js';
+import { LOCK_FILE, checkedDownload, lockedAssets, readLock, type Download } from '../lib/lock.js';
+import { binaryFiles, companionBinaries, currentPlatform } from '../lib/platform.js';
 import { ETURNAL_BREW_INSTALL, brewEturnalVersion, eturnalCtl, eturnalDist } from '../lib/eturnal.js';
 
 /**
@@ -211,12 +211,14 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
    * Record the artifact and say whether its download can be skipped. Every stamped download
    * goes through this, so the stamp and the skip decision can never disagree about an
    * artifact: they are the same call. `asset` is the release asset the file comes from, so a
-   * file is reused only when it was checked against the same locked hash.
+   * file is reused only when it was checked against the same locked hash. A file that is the
+   * asset itself, not `extracted` from it, has the locked hash once its download passes the
+   * check, which spares hashing it a second time.
    */
-  const stamp = (i: StampInput, asset?: string): boolean => {
-    const locked = asset ? lock?.assets[`${i.repo}@${i.resolved}`]?.[asset] : undefined;
+  const stamp = (i: StampInput, asset?: string, extracted = false): boolean => {
+    const locked = asset ? lockedAssets(lock, { repo: i.repo, tag: i.resolved })?.[asset] : undefined;
     const known = reusable(previous, i.name, i.resolved, i.file, locked);
-    stamps.push({ ...i, locked, sha256: known ?? undefined });
+    stamps.push({ ...i, locked, sha256: known ?? (extracted ? undefined : locked) });
     if (known) reused++;
     return known !== null;
   };
@@ -245,17 +247,15 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     for (const b of bins) {
       // Stamped first, which is also the skip decision — see `stamp` above. Each companion
       // binary is stamped and fetched on its own.
-      for (const name of [b.name, ...companionBinaries(b.name)]) {
+      for (const { file: name, asset } of binaryFiles(b, rel.tag, plat)) {
         const dest = path.join(nodeDest, name);
-        const archived = name === b.name && b.archive;
-        // The asset name has the platform suffix; the local file name doesn't.
-        const asset = archived ? archiveAsset(b.archive!, rel.tag, plat) : `${name}${plat.suffix}`;
-        if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest }, asset)) current(name);
+        const archived = name === b.name && b.archive !== undefined;
+        if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest }, asset, archived)) current(name);
         else if (archived) await fetchArchivedBinary(b, rel, nodeDest, asset, download);
         else if (await download(rel, asset, dest)) {
           makeExecutable(dest);
           ok(name);
-        } else missing(`${name}${plat.suffix}`, 'not in release');
+        } else missing(asset, 'not in release');
       }
     }
   }
@@ -360,7 +360,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     // a failed download leaves no stamp rather than a false one.
     const haveDub = stamp({ kind: 'toolchain', name: IDENTITY_BINARY, repo: versions.DUB_REPO,
       pinned: identityTag, resolved: identityRelease.tag,
-      file: path.join(sharedDest, IDENTITY_BINARY) }, asset);
+      file: path.join(sharedDest, IDENTITY_BINARY) }, asset, true);
     if (haveDub) current(IDENTITY_BINARY);
     else if (await download(identityRelease, asset, archivePath)) {
       withTempDir((tmp) => {
@@ -427,7 +427,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   const kuboPath = path.join(sharedDest, kuboArchive);
   const haveKubo = stamp({ kind: 'toolchain', name: 'ipfs', repo: versions.KUBO_REPO,
     pinned: versions.KUBO_VERSION, resolved: versions.KUBO_VERSION,
-    file: path.join(sharedDest, 'ipfs') }, kuboArchive);
+    file: path.join(sharedDest, 'ipfs') }, kuboArchive, true);
   if (haveKubo) {
     current('ipfs');
     // The repo is state, not an artifact, so it is created on first fetch and never again —
@@ -468,7 +468,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   // hashing the tree on every fetch, and `--force` re-extracts it for the case that matters.
   const havePg = stamp({ kind: 'toolchain', name: 'postgres', repo: versions.POSTGRES_REPO,
     pinned: versions.POSTGRES_VERSION, resolved: versions.POSTGRES_VERSION,
-    file: path.join(pgDist, 'bin', 'postgres') }, pgArchive);
+    file: path.join(pgDist, 'bin', 'postgres') }, pgArchive, true);
   if (havePg) {
     current(`postgres-dist (${execFileSync(path.join(pgDist, 'bin', 'postgres'), ['--version'], { encoding: 'utf-8' }).trim()})`);
   } else if (await download(await release(versions.POSTGRES_REPO, versions.POSTGRES_VERSION), pgArchive, pgPath)) {
@@ -584,7 +584,7 @@ function whatIsMissing(
     const entry = stampedArtifact(previous, name);
     if (!entry || entry.pinned !== tag) return true;
     // The stamp's hash is the lock's for one asset of the release when the fetch checked it.
-    const locked = lock?.assets[`${repo}@${entry.resolved}`];
+    const locked = lockedAssets(lock, { repo, tag: entry.resolved });
     return locked !== undefined && !Object.values(locked).includes(entry.locked ?? '');
   };
   const gone = (dir: string, file: string, repo: string, tag: string) => {
@@ -612,8 +612,8 @@ async function fetchArchivedBinary(
   download: Download
 ): Promise<void> {
   // The binary sits under a versioned directory inside the archive, so it is extracted to a
-  // temp dir and force-moved: overwriting matters, or a redeploy keeps running an older binary
-  // that then rejects newer CLI flags.
+  // temp dir and force-moved: overwriting matters, or a redeploy continues running an older
+  // binary that then rejects newer CLI flags.
   const archivePath = path.join(dest, asset);
   if (!(await download(rel, asset, archivePath))) {
     missing(b.name, `${asset} not in ${rel.repo} @ ${rel.tag}`);

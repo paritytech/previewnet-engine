@@ -44,8 +44,17 @@ export function archiveAsset(archive: string, tag: string, platform: Platform): 
   return archive.replace('{tag}', tag).replace('{triple}', platform.triple);
 }
 
-/** The release assets a binary comes from on `platform`: its archive, or the binary and its companions. */
-export function binaryAssets(binary: { name: string; archive?: string }, tag: string, platform: Platform): string[] {
-  if (binary.archive) return [archiveAsset(binary.archive, tag, platform)];
-  return [binary.name, ...companionBinaries(binary.name)].map((name) => `${name}${platform.suffix}`);
+/**
+ * The files a binary installs on `platform`, each with the release asset it comes from: the
+ * binary from its archive or its bare asset, and each companion from its own bare asset.
+ */
+export function binaryFiles(
+  binary: { name: string; archive?: string },
+  tag: string,
+  platform: Platform
+): { file: string; asset: string }[] {
+  return [binary.name, ...companionBinaries(binary.name)].map((file) => ({
+    file,
+    asset: file === binary.name && binary.archive ? archiveAsset(binary.archive, tag, platform) : `${file}${platform.suffix}`,
+  }));
 }

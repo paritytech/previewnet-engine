@@ -13,7 +13,7 @@ import {
   type RuntimeRef,
 } from '@parity/ppn-network-config';
 import { fetchRelease, githubToken, type Release } from '../lib/github.js';
-import { PLATFORMS, binaryAssets } from '../lib/platform.js';
+import { PLATFORMS, binaryFiles } from '../lib/platform.js';
 
 export interface PinChange {
   network: string;
@@ -34,7 +34,7 @@ export function requiredAssets(net: NetworkDef, key: string, tag: string): strin
   const pin = net.releases[key];
   const binaries = networkBinaries(net).filter((b) => b.repo === pin.repo && b.tag === pin.tag);
   const assets = Object.values(PLATFORMS).flatMap((platform) =>
-    binaries.flatMap((binary) => binaryAssets(binary, tag, platform))
+    binaries.flatMap((binary) => binaryFiles(binary, tag, platform).map(({ asset }) => asset))
   );
   return [...new Set([...assets, ...runtimeAssets(net, key)])];
 }
@@ -82,7 +82,7 @@ export async function run(opts: { changeset?: string; moves?: string }): Promise
   const dir = path.join(repoRoot(), 'networks');
   const latest = new Map<string, Release>();
   const changes: PinChange[] = [];
-  let held = 0;
+  let skipped = 0;
 
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
     const net = loadDescriptorOnly(file.slice(0, -'.json'.length));
@@ -101,7 +101,7 @@ export async function run(opts: { changeset?: string; moves?: string }): Promise
       );
       if (absent.length) {
         console.log(`${net.name}: ${pin.repo}@${release.tag} lacks ${absent.join(', ')}; releases.${key} stays at ${pin.tag}`);
-        held++;
+        skipped++;
         continue;
       }
       text = setPinTag(text, key, release.tag);
@@ -112,7 +112,7 @@ export async function run(opts: { changeset?: string; moves?: string }): Promise
   }
 
   if (changes.length === 0) {
-    console.log(held ? `No pin moved; ${held} stay behind a partially published release.` : 'Every pin is at its latest release.');
+    console.log(skipped ? `No pin moved; ${skipped} stay behind a partially published release.` : 'Every pin is at its latest release.');
     return;
   }
   if (opts.changeset) {

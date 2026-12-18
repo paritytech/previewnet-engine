@@ -30,7 +30,7 @@ import {
 } from '@parity/ppn-network-config';
 import { blake2AsHex } from '@polkadot/util-crypto';
 import { githubToken, downloadUrl, fetchRelease } from '../lib/github.js';
-import { checkedDownload, readLock, releaseId } from '../lib/lock.js';
+import { checkedDownload, lockedAssets, readLock } from '../lib/lock.js';
 import { sha256 } from '../lib/provenance.js';
 import { extractTarGz, extractZip, withTempDir } from '../lib/archive.js';
 import { forkBundleName, forkBundleAsset, forkBundleAssets } from '../lib/fork-bundle-name.js';
@@ -291,8 +291,8 @@ export async function ensureDoppelganger(net: NetworkDef, binDir: string): Promi
   // the polkadot-sdk convention.
   const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
   const lock = readLock(REPO);
-  // With a lock, a file on disk counts only when it is the locked build of this pin.
-  const locked = lock?.assets[releaseId(dg)];
+  // When the lock covers this pin, a file on disk counts only when it is the locked build.
+  const locked = lockedAssets(lock, dg);
   const current = (bin: string) => {
     const file = path.join(dir, bin);
     return fs.existsSync(file) && (!locked || sha256(file) === locked[`${bin}${suffix}`]);
