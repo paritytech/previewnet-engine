@@ -33,7 +33,6 @@ import {
 import {
   githubToken,
   fetchRelease,
-  downloadAsset,
   downloadRepoFile,
   downloadUrl,
   makeExecutable,
@@ -41,8 +40,8 @@ import {
 } from '../lib/github.js';
 import { extractTarGz, extractZip, findFile, withTempDir } from '../lib/archive.js';
 import { writeProvenance, readProvenance, reusable, type StampInput } from '../lib/provenance.js';
-import { LOCK_FILE, readLock, releaseId, verifyAsset } from '../lib/lock.js';
-import { archiveAsset, companionBinaries, currentPlatform, type Platform } from '../lib/platform.js';
+import { LOCK_FILE, checkedDownload, readLock, type Download } from '../lib/lock.js';
+import { archiveAsset, companionBinaries, currentPlatform } from '../lib/platform.js';
 import { ETURNAL_BREW_INSTALL, brewEturnalVersion, eturnalCtl, eturnalDist } from '../lib/eturnal.js';
 
 /**
@@ -107,8 +106,6 @@ const WS = workspaceRoot();
 // `dub` since v0.3.0, `ibv2` before it — the name is part of the asset name too, so an older
 // DUB_TAG needs the pair below changed with it rather than just the tag.
 const IDENTITY_BINARY = 'dub';
-
-type Download = (release: Release, asset: string, dest: string) => Promise<boolean>;
 
 const ok = (what: string) => console.log(`  ✓ ${what}`);
 /**
@@ -197,24 +194,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
 
   const lock = readLock(REPO);
   if (lock) console.log(`Checking downloads against ${LOCK_FILE}\n`);
-  const unlocked = new Set<string>();
-  /** Download one release asset and, when this is a release with a lock, check it against the lock. */
-  const download: Download = async (rel, asset, dest) => {
-    if (!(await downloadAsset(rel, asset, dest, token))) return false;
-    if (!lock) return true;
-    let locked: boolean;
-    try {
-      locked = verifyAsset(lock, rel, asset, dest);
-    } catch (err) {
-      fs.rmSync(dest, { force: true });
-      throw err;
-    }
-    if (!locked && !unlocked.has(releaseId(rel))) {
-      unlocked.add(releaseId(rel));
-      console.log(`  ! ${releaseId(rel)} is not in ${LOCK_FILE}, so its assets are not verified`);
-    }
-    return true;
-  };
+  const download = checkedDownload(lock, token);
 
   // What actually landed, recorded next to the binaries — see lib/provenance.ts.
   const stamps: StampInput[] = [];
@@ -230,11 +210,13 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   /**
    * Record the artifact and say whether its download can be skipped. Every stamped download
    * goes through this, so the stamp and the skip decision can never disagree about an
-   * artifact: they are the same call.
+   * artifact: they are the same call. `asset` is the release asset the file comes from, so a
+   * file is reused only when it was checked against the same locked hash.
    */
-  const stamp = (i: StampInput): boolean => {
-    const known = reusable(previous, i.name, i.resolved, i.file);
-    stamps.push(known ? { ...i, sha256: known } : i);
+  const stamp = (i: StampInput, asset?: string): boolean => {
+    const locked = asset ? lock?.assets[`${i.repo}@${i.resolved}`]?.[asset] : undefined;
+    const known = reusable(previous, i.name, i.resolved, i.file, locked);
+    stamps.push({ ...i, locked, sha256: known ?? undefined });
     if (known) reused++;
     return known !== null;
   };
@@ -265,10 +247,12 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       // binary is stamped and fetched on its own.
       for (const name of [b.name, ...companionBinaries(b.name)]) {
         const dest = path.join(nodeDest, name);
-        if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest })) current(name);
-        else if (name === b.name && b.archive) await fetchArchivedBinary(b, rel, nodeDest, plat, download);
+        const archived = name === b.name && b.archive;
         // The asset name has the platform suffix; the local file name doesn't.
-        else if (await download(rel, `${name}${plat.suffix}`, dest)) {
+        const asset = archived ? archiveAsset(b.archive!, rel.tag, plat) : `${name}${plat.suffix}`;
+        if (stamp({ kind: 'binary', name, repo, pinned: tag, resolved: rel.tag, file: dest }, asset)) current(name);
+        else if (archived) await fetchArchivedBinary(b, rel, nodeDest, asset, download);
+        else if (await download(rel, asset, dest)) {
           makeExecutable(dest);
           ok(name);
         } else missing(`${name}${plat.suffix}`, 'not in release');
@@ -299,7 +283,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       }
       const rel = await release(r.repo, r.tag, wantedFrom.get(`${r.repo}@${r.tag}`));
       if (stamp({ kind: 'runtime', name: r.file, repo: r.repo, pinned: r.tag,
-        resolved: rel.tag, file: path.join(nodeDest, r.file) })) { current(r.file); continue; }
+        resolved: rel.tag, file: path.join(nodeDest, r.file) }, r.asset)) { current(r.file); continue; }
       if (await download(rel, r.asset, path.join(nodeDest, r.file))) ok(r.file);
       else missing(r.asset, `not in ${r.repo} @ ${rel.tag}`);
     }
@@ -376,7 +360,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
     // a failed download leaves no stamp rather than a false one.
     const haveDub = stamp({ kind: 'toolchain', name: IDENTITY_BINARY, repo: versions.DUB_REPO,
       pinned: identityTag, resolved: identityRelease.tag,
-      file: path.join(sharedDest, IDENTITY_BINARY) });
+      file: path.join(sharedDest, IDENTITY_BINARY) }, asset);
     if (haveDub) current(IDENTITY_BINARY);
     else if (await download(identityRelease, asset, archivePath)) {
       withTempDir((tmp) => {
@@ -430,7 +414,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   const zombie = path.join(sharedDest, 'zombie-cli');
   // The three below are pinned to a literal version, not a moving tag, so pinned === resolved.
   if (stamp({ kind: 'toolchain', name: 'zombie-cli', repo: versions.ZOMBIENET_REPO,
-    pinned: versions.ZOMBIENET_VERSION, resolved: versions.ZOMBIENET_VERSION, file: zombie })) {
+    pinned: versions.ZOMBIENET_VERSION, resolved: versions.ZOMBIENET_VERSION, file: zombie }, plat.zombienet)) {
     current('zombie-cli');
   } else if (await download(await release(versions.ZOMBIENET_REPO, versions.ZOMBIENET_VERSION), plat.zombienet, zombie)) {
     makeExecutable(zombie);
@@ -443,7 +427,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   const kuboPath = path.join(sharedDest, kuboArchive);
   const haveKubo = stamp({ kind: 'toolchain', name: 'ipfs', repo: versions.KUBO_REPO,
     pinned: versions.KUBO_VERSION, resolved: versions.KUBO_VERSION,
-    file: path.join(sharedDest, 'ipfs') });
+    file: path.join(sharedDest, 'ipfs') }, kuboArchive);
   if (haveKubo) {
     current('ipfs');
     // The repo is state, not an artifact, so it is created on first fetch and never again —
@@ -484,7 +468,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
   // hashing the tree on every fetch, and `--force` re-extracts it for the case that matters.
   const havePg = stamp({ kind: 'toolchain', name: 'postgres', repo: versions.POSTGRES_REPO,
     pinned: versions.POSTGRES_VERSION, resolved: versions.POSTGRES_VERSION,
-    file: path.join(pgDist, 'bin', 'postgres') });
+    file: path.join(pgDist, 'bin', 'postgres') }, pgArchive);
   if (havePg) {
     current(`postgres-dist (${execFileSync(path.join(pgDist, 'bin', 'postgres'), ['--version'], { encoding: 'utf-8' }).trim()})`);
   } else if (await download(await release(versions.POSTGRES_REPO, versions.POSTGRES_VERSION), pgArchive, pgPath)) {
@@ -569,7 +553,7 @@ export async function run(args: string[], opts: FetchOptions = {}): Promise<void
       `${absent.length} artifact(s) the descriptor asked for are not in the release:\n` +
         absent.map((a) => `         - ${a}`).join('\n') +
         `\n       bin/ is incomplete, so nothing downstream would work. If the release is a` +
-        `\n       partial re-publish, name a complete tag in networks/<name>.json instead of latest.`
+        `\n       partial re-publish, pin a release that carries every asset, or drop the override.`
     );
   }
 
@@ -613,14 +597,12 @@ async function fetchArchivedBinary(
   b: ResolvedBinary,
   rel: Release,
   dest: string,
-  plat: Platform,
+  asset: string,
   download: Download
 ): Promise<void> {
-  // The archive name embeds the resolved tag and the target triple. The binary sits under
-  // a versioned directory inside, so it is extracted to a temp dir and force-moved:
-  // overwriting matters, or a redeploy keeps running an older binary that then rejects
-  // newer CLI flags.
-  const asset = archiveAsset(b.archive!, rel.tag, plat);
+  // The binary sits under a versioned directory inside the archive, so it is extracted to a
+  // temp dir and force-moved: overwriting matters, or a redeploy keeps running an older binary
+  // that then rejects newer CLI flags.
   const archivePath = path.join(dest, asset);
   if (!(await download(rel, asset, archivePath))) {
     missing(b.name, `${asset} not in ${rel.repo} @ ${rel.tag}`);

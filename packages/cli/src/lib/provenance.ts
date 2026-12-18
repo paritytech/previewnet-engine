@@ -24,6 +24,8 @@ export interface ProvenanceArtifact {
   /** What the pin meant when the fetch ran. */
   resolved: string;
   sha256: string;
+  /** The sha256 the release lock has for the asset this file came from, when the lock covers it. */
+  locked?: string;
   /** Executables only: what the artifact says with --version. */
   version?: string;
 }
@@ -71,6 +73,8 @@ export interface StampInput {
    * twice per fetch: once to prove it was current, once to stamp it.
    */
   sha256?: string;
+  /** The sha256 the release lock has for the downloaded asset, when the lock covers it. */
+  locked?: string;
 }
 
 /**
@@ -95,9 +99,10 @@ export function readProvenance(binDir: string): Provenance | null {
  * to a different tag, so the recorded tag no longer matches and the artifact is re-downloaded.
  * Nothing else in the workspace knows that — the file on disk looks identical either way.
  *
- * Three ways this correctly declines to skip:
+ * Four ways this correctly declines to skip:
  *   - no previous stamp, or the artifact is not in it   -> never fetched here
  *   - the resolved tag differs                          -> the pin moved
+ *   - `locked` differs from the stamp's                 -> not checked against this lock
  *   - the file is missing, or hashes differently        -> deleted, truncated, or edited
  *
  * Names are unique across the three groups in practice (polkadot, asset_hub.wasm, dub), so the
@@ -107,12 +112,13 @@ export function reusable(
   prev: Provenance | null,
   name: string,
   resolved: string,
-  file: string
+  file: string,
+  locked?: string
 ): string | null {
   if (!prev) return null;
   const known = [...(prev.binaries ?? []), ...(prev.runtimes ?? []), ...(prev.toolchain ?? [])]
     .find((a) => a.name === name);
-  if (!known || known.resolved !== resolved) return null;
+  if (!known || known.resolved !== resolved || known.locked !== locked) return null;
   if (!fs.existsSync(file)) return null;
   const actual = sha256(file);
   return actual === known.sha256 ? actual : null;
@@ -127,6 +133,7 @@ export function writeProvenance(binDir: string, network: string, inputs: StampIn
       pinned: i.pinned,
       resolved: i.resolved,
       sha256: i.sha256 ?? sha256(i.file),
+      locked: i.locked,
     };
     // Runtimes are WASM and answer nothing; the two executable kinds are asked.
     if (i.kind !== 'runtime') {

@@ -135,6 +135,17 @@ describe('reusable', () => {
     fs.writeFileSync(bin(), '#!/bin/sh\necho "polkadot 9.9.9-testbuild"\n', { mode: 0o755 });
   });
 
+  it('re-downloads a file not checked against the lock that now covers it', () => {
+    writeProvenance(dir, 'previewnet', [
+      { kind: 'binary', name: 'polkadot', repo: 'org/sdk', pinned: 'w34', resolved: 'w34', file: bin(), locked: 'aaa' },
+    ]);
+    const prev = readProvenance(dir)!;
+    assert.ok(reusable(prev, 'polkadot', 'w34', bin(), 'aaa'));
+    // Fetched before the lock existed, or against a lock that recorded other bytes.
+    assert.equal(reusable(stamp('w34'), 'polkadot', 'w34', bin(), 'aaa'), null);
+    assert.equal(reusable(prev, 'polkadot', 'w34', bin(), 'bbb'), null);
+  });
+
   it('re-downloads what no previous stamp mentions, and never guesses without one', () => {
     const prev = stamp('weekly-w34');
     assert.equal(reusable(prev, 'never-fetched', 'weekly-w34', bin()), null);
