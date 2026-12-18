@@ -78,8 +78,9 @@ Only previewnet can start from genesis. Every other network (paseo-next-v2, devn
 polkadot, westend) is fork-only, defined by a descriptor in `networks/<name>.json` —
 see `networks/README.md` for the schema and per-network status. Polkadot forks relay, Asset Hub,
 People and Bulletin with the fellowship's runtimes authorized at bite time; `docs/POLKADOT-FORK.md`
-is the runbook for a dedicated machine. Westend forks relay, Asset Hub and People: the relay and
-Asset Hub have sudo and People doesn't, so a People runtime under test is authorized at bite time.
+is the runbook for a dedicated machine. Westend forks relay, Asset Hub and People from a bundle
+CI bites nightly: the relay and Asset Hub have sudo and People doesn't, so a People runtime under
+test needs a fresh bite that authorizes it.
 
 A descriptor states, explicitly, which binary each chain runs and from which release,
 which runtime it starts from (genesis networks), its services, tools and bite tool.
@@ -122,7 +123,7 @@ networks/                     # Network descriptors (see networks/README.md)
 ├── devnet.json               # Fork-only: paseo relay, system-chain para ids (1000+)
 ├── kusama.json               # Fork-only, no sudo, on-the-fly bite: relay + Asset Hub
 ├── polkadot.json             # Fork-only, no sudo, on-the-fly bite: relay + Asset Hub + People + Bulletin
-└── westend.json              # Fork-only, on-the-fly bite: relay + Asset Hub (sudo) + People (no sudo)
+└── westend.json              # Fork-only, bitten nightly: relay + Asset Hub (sudo) + People (no sudo)
 
 config/
 ├── ports.env                 # Port configuration for all services
