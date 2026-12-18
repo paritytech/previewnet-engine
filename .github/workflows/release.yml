@@ -109,7 +109,7 @@ jobs:
             # main's version describes main only while .changeset doesn't contain a changeset that
             # bumps a package. An empty changeset doesn't bump a package or open a Version Packages PR.
             pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md \
-              -exec awk 'FNR == 1 { next } /^---$/ { exit } NF { print FILENAME; exit }' {} \;)
+              -exec awk '{ sub(/\r$/, "") } !open { if ($0 ~ /^[[:space:]]*---[[:space:]]*$/) open = 1; next } /^[[:space:]]*---[[:space:]]*$/ { exit } NF { print FILENAME; exit }' {} \;)
             if [ -n "$pending" ]; then
               echo "::error::main has changesets that aren't released yet, so main isn't v$version. Merge the Version Packages PR instead: its release notes include v$version's."
               exit 1
