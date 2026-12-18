@@ -44,9 +44,9 @@ export function setPinTag(text: string, key: string, tag: string): string {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const entry = new RegExp(`("${escaped}"\\s*:\\s*\\{[^{}]*?"tag"\\s*:\\s*")[^"]*"`);
   const updated = text.replace(entry, (_, head: string) => `${head}${tag}"`);
-  const expected = JSON.parse(text);
-  expected.releases[key].tag = tag;
-  if (!isDeepStrictEqual(JSON.parse(updated), expected)) {
+  const target = JSON.parse(text);
+  target.releases[key].tag = tag;
+  if (!isDeepStrictEqual(JSON.parse(updated), target)) {
     throw new Error(`could not rewrite releases.${key}.tag in place`);
   }
   return updated;
