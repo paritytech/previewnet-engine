@@ -48,9 +48,9 @@ describe('start network selection', () => {
     }
   });
 
-  // A published bundle has no runtime authorized, so a fork started from one would run the
+  // A published bundle doesn't authorize a runtime, so a fork started from one would run the
   // live runtime instead of the one under test.
-  it('refuses --upgrade without a fresh bite, before fetching anything', async () => {
+  it('rejects --upgrade without --fresh-bite before fetching anything', async () => {
     const saved = process.env.PPN_NETWORK;
     try {
       const { start } = await import('../src/commands/start.js');

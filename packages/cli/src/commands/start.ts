@@ -514,7 +514,7 @@ export async function start(args: string[], opts: StartOptions = {}): Promise<vo
   // published one can take an --upgrade.
   if (opts.upgrades?.length && !opts.freshBite) {
     throw new Error(
-      `--upgrade changes what the bite authorizes, so it needs a fresh bite.\n` +
+      `--upgrade changes what the bite authorizes, so it is valid only with --fresh-bite.\n` +
         `       Re-bite with it: ppn start ${name} --fork --fresh-bite ${opts.upgrades.map((u) => `--upgrade ${u}`).join(' ')}`
     );
   }
