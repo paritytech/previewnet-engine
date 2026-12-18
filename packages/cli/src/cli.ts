@@ -623,8 +623,9 @@ export function buildProgram(): Command {
     .command('release-notes')
     .argument('<version>', 'the version whose CHANGELOG entries to print')
     .summary('print the GitHub release notes for a version')
+    .option('--since <version>', 'the previous release, whose CHANGELOG entries and older ones are left out')
     .option('--previous-lock <file>', 'the previous release\'s release.lock.json, to list the pins that changed')
-    .action(async (version: string, opts: { previousLock?: string }) => {
+    .action(async (version: string, opts: { since?: string; previousLock?: string }) => {
       const { run } = await import('./commands/release-notes.js');
       run(version, opts);
     });

@@ -24,6 +24,12 @@ const CLI = `# @parity/ppn
 
 - cd81f3d: A release pins every upstream artifact
 
+## 0.20.4
+
+### Patch Changes
+
+- 4d4d4d4: Released only with 0.21.0
+
 ## 0.20.3
 
 ### Patch Changes
@@ -58,9 +64,16 @@ const lock = (tag: string, dub: string): ReleaseLock => ({
 });
 
 describe('releaseNotes', () => {
+  const changesOf = (notes: string) => notes.slice(0, notes.indexOf('## Upstream releases'));
+
   it('lists each change once, majors first, without dependency bumps or older versions', () => {
-    const notes = releaseNotes('0.21.0', [CLI, NETWORK_CONFIG], lock('w51', 'v1'), lock('w50', 'v1'));
-    const changes = notes.slice(0, notes.indexOf('## Upstream releases'));
+    const notes = releaseNotes({
+      version: '0.21.0',
+      changelogs: [CLI, NETWORK_CONFIG],
+      lock: lock('w51', 'v1'),
+      previous: lock('w50', 'v1'),
+    });
+    const changes = changesOf(notes);
     assert.equal(
       changes,
       [
@@ -83,12 +96,31 @@ describe('releaseNotes', () => {
     );
   });
 
+  it('carries the entries of a version that never got a release of its own', () => {
+    const notes = (since: string) =>
+      changesOf(releaseNotes({ version: '0.21.0', since, changelogs: [CLI], lock: lock('w51', 'v1'), previous: null }));
+    assert.match(notes('0.20.3'), /4d4d4d4/);
+    assert.doesNotMatch(notes('0.20.3'), /0f0f0f0/);
+    assert.doesNotMatch(notes('0.20.4'), /4d4d4d4/);
+  });
+
   it('says so when the version has no CHANGELOG entry', () => {
-    assert.match(releaseNotes('0.22.0', [CLI], lock('w51', 'v1'), lock('w51', 'v1')), /No CHANGELOG entry for 0\.22\.0/);
+    const notes = releaseNotes({ version: '0.22.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
+    assert.match(notes, /No CHANGELOG entry for 0\.22\.0/);
+    assert.match(notes, /Every pin is the same as in the previous release/);
   });
 
   it('treats a version with only a fixed-group dependency bump as having no entry', () => {
-    assert.match(releaseNotes('0.20.3', [CLI], lock('w51', 'v1'), lock('w51', 'v1')), /No CHANGELOG entry for 0\.20\.3/);
+    const notes = releaseNotes({ version: '0.20.3', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w51', 'v1') });
+    assert.match(notes, /No CHANGELOG entry for 0\.20\.3/);
+  });
+
+  it('links each moved pin to its new release', () => {
+    const notes = releaseNotes({ version: '0.21.0', changelogs: [CLI], lock: lock('w51', 'v1'), previous: lock('w50', 'v1') });
+    assert.match(
+      notes,
+      /^\| polkadot-sdk \| devnet, previewnet \| `w50` \| \[`w51`\]\(https:\/\/github\.com\/paritytech\/release-automation\/releases\/tag\/w51\) \|$/m
+    );
   });
 });
 
