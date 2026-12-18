@@ -164,6 +164,7 @@ jobs:
         with:
           name: fork-bundle-${{ matrix.network }}
           path: artifacts/fork-bundle-${{ matrix.network }}.tar.gz
+          retention-days: 1
 
   # ==========================================================================
   # Upsert the rolling pre-release
