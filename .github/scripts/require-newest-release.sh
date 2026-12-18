@@ -4,8 +4,9 @@
 # not move npm's, Docker's or GitHub's `latest` back.
 set -euo pipefail
 tag=$1
-newest=$({ gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName'; echo "$tag"; } | sort -V | tail -n 1)
+release_tags=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')
+newest=$(printf '%s\n' "$release_tags" "$tag" | sort -V | tail -n 1)
 if [ "$newest" != "$tag" ]; then
-  echo "::error::$newest is already released, so $tag, an older version, is not published"
+  echo "::error::$newest is already released, so $tag, an older version, isn't published"
   exit 1
 fi

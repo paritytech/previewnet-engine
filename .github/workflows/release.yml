@@ -19,8 +19,8 @@ on:
     inputs:
       publish:
         description: >-
-          False runs the whole release and publishes nothing, which is how a PR finds out
-          that a release would have worked.
+          False runs the whole release without publishing anything, which is how a PR finds
+          out that a release would have worked.
         type: boolean
         required: true
     outputs:
@@ -31,10 +31,8 @@ on:
 concurrency:
   # Named for this file, not `github.workflow` — which, in a reusable workflow, is the
   # *caller's* name, so a caller with the same expression would queue behind the run it is
-  # waiting for and neither would start. A PR's dry run replaces the previous one; publishing
-  # runs share one group, so two versions never publish at once. GitHub allows one pending run
-  # per group and cancels it when another queues: a release cancelled that way shows as
-  # cancelled, and running Release from the Actions tab publishes it.
+  # waiting for and neither would start. Publishing runs share one group, so two versions never
+  # publish at once. Run Release from the Actions tab to publish a release that a queued run cancelled.
   group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -97,21 +95,23 @@ jobs:
               | select(.merge_commit_sha == \"$SHA\" and .head.ref == \"changeset-release/main\" and .head.repo.full_name == \"$GH_REPO\")
               | .head.sha")
             if [ -z "$head" ]; then
-              echo "$SHA is not the merge of the Version Packages PR, so it releases nothing."
+              echo "$SHA is not the merge of the Version Packages PR, so it doesn't release anything."
               exit 0
             fi
-            merged_tree=$(gh api "repos/$GH_REPO/commits/$SHA" --jq .commit.tree.sha)
-            tested_tree=$(gh api "repos/$GH_REPO/commits/$head" --jq .commit.tree.sha)
-            if [ "$merged_tree" != "$tested_tree" ]; then
+            merge_tree=$(gh api "repos/$GH_REPO/commits/$SHA" --jq .commit.tree.sha)
+            head_tree=$(gh api "repos/$GH_REPO/commits/$head" --jq .commit.tree.sha)
+            if [ "$merge_tree" != "$head_tree" ]; then
               echo "::error::main changed between the Version Packages PR's last commit and its merge, so CI didn't test what merged. Run Release from the Actions tab once CI passed on main."
               exit 1
             fi
             tested=$head
           else
-            # main's version describes main only while no changeset is waiting for the next one.
-            pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md)
+            # main's version describes main only while .changeset doesn't contain a changeset that
+            # bumps a package. An empty changeset doesn't bump a package or open a Version Packages PR.
+            pending=$(find .changeset -maxdepth 1 -name '*.md' ! -name README.md \
+              -exec awk 'FNR == 1 { next } /^---$/ { exit } NF { print FILENAME; exit }' {} \;)
             if [ -n "$pending" ]; then
-              echo "::error::main has changesets no release carries yet, so main isn't v$version. Merge the Version Packages PR instead: its release notes include v$version's."
+              echo "::error::main has changesets that aren't released yet, so main isn't v$version. Merge the Version Packages PR instead: its release notes include v$version's."
               exit 1
             fi
           fi
@@ -122,11 +122,12 @@ jobs:
             exit 1
           fi
           if ! grep -qx "## $version" packages/cli/CHANGELOG.md; then
-            echo "::error::packages/cli/CHANGELOG.md has no entry for $version."
+            echo "::error::packages/cli/CHANGELOG.md doesn't have an entry for $version."
             exit 1
           fi
-          released=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
-          if grep -qx "v$version" <<<"$released"; then
+          # A draft from a failed create-release isn't a release; softprops publishes it on the rerun.
+          release_tags=$(gh release list --exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qx "v$version" <<<"$release_tags"; then
             echo "::error::v$version is already released."
             exit 1
           fi
@@ -177,8 +178,8 @@ jobs:
           set -euo pipefail
           args=()
           # The newest stable release below this one, whatever order the releases were created in.
-          last=$({ gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName'; echo "$TAG"; } \
-            | sort -V -u | grep -F -x -B 1 "$TAG" | head -n 1)
+          release_tags=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName')
+          last=$(printf '%s\n' "$release_tags" "$TAG" | sort -V -u | grep -F -x -B 1 "$TAG" | head -n 1)
           if [ "$last" = "$TAG" ]; then last=; fi
           if [ -n "$last" ]; then
             args=(--since "${last#v}")
@@ -469,6 +470,8 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
+          # The released commit, not whatever main is when the release gets published.
+          target_commitish: ${{ github.sha }}
           name: Release ${{ needs.prepare.outputs.tag }}
           body_path: release/notes.md
           files: |

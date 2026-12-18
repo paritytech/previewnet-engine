@@ -70,7 +70,8 @@ jobs:
           CHANGESET: .changeset/update-pins-${{ steps.update.outputs.id }}.md
         run: |
           set -euo pipefail
-          if [ -n "$(gh pr list --head "$BRANCH" --state all --json number --jq '.[0].number // empty')" ]; then
+          existing=$(gh pr list --head "$BRANCH" --state all --json number --jq 'length')
+          if [ "$existing" != 0 ]; then
             echo "$BRANCH already has a PR."
             exit 0
           fi
@@ -84,7 +85,7 @@ jobs:
           git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$BRANCH"
 
           {
-            echo "Moves the pins marked \`\"updates\": \"latest\"\` to the upstream releases GitHub marks latest. The changeset in this PR is the release note; edit it, or its bump level, when the new releases change what users see."
+            echo "Moves the pins marked \`\"updates\": \"latest\"\` to the upstream releases GitHub marks latest. The changeset in this PR is the release note; edit it, or its bump level, when the new releases change what users see"
             echo
             cat "$RUNNER_TEMP/moves.md"
           } > "$RUNNER_TEMP/body.md"
