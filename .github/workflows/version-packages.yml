@@ -17,17 +17,21 @@ concurrency:
 jobs:
   version-packages:
     runs-on: ubuntu-latest
+    # The App credentials are secrets of this environment, which only main can use.
+    environment: main
     steps:
       # CI doesn't run on a PR opened with GITHUB_TOKEN, and release.yml releases only a
-      # Version Packages PR whose CI passed.
+      # Version Packages PR whose CI passed. `workflows` lets the push move the PR branch onto
+      # a main whose workflow files changed.
       - name: Generate GitHub App token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
-          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          permission-workflows: write
 
       # Full history: each CHANGELOG entry carries the hash of the commit that added its changeset.
       - uses: actions/checkout@v7
