@@ -614,8 +614,9 @@ export function buildProgram(): Command {
   program
     .command('update-pins')
     .summary('move pins marked "updates": "latest" to the latest upstream release')
-    .option('--changeset <file>', 'write a changeset describing the moves to this file')
-    .action(async (opts: { changeset?: string }) => {
+    .option('--changeset <file>', 'write a changeset naming the pins that move to this file')
+    .option('--moves <file>', 'write the moves, one line per upstream release, to this file')
+    .action(async (opts: { changeset?: string; moves?: string }) => {
       const { run } = await import('./commands/update-pins.js');
       await run(opts);
     });

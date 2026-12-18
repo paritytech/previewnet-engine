@@ -52,8 +52,17 @@ export function setPinTag(text: string, key: string, tag: string): string {
   return updated;
 }
 
-/** A changeset summary: one line per release, with the networks that move to it. */
+/**
+ * The release note: which pins move. The tags go in the release notes' table of upstream
+ * releases, which compares against the previous release rather than against each PR.
+ */
 export function changesetSummary(changes: PinChange[]): string {
+  const keys = [...new Set(changes.map((change) => change.key))].sort();
+  return `Pins that follow \`latest\` move to newer upstream releases: ${keys.join(', ')}`;
+}
+
+/** One line per upstream release a pin moves to, with the networks that move. */
+export function moveList(changes: PinChange[]): string {
   const releases = new Map<string, { change: PinChange; networks: string[] }>();
   for (const change of changes) {
     const id = [change.key, change.repo, change.previous, change.tag].join(' ');
@@ -65,10 +74,10 @@ export function changesetSummary(changes: PinChange[]): string {
     `- ${change.key}: [\`${change.tag}\`](https://github.com/${change.repo}/releases/tag/${change.tag}), ` +
       `was \`${change.previous}\` (${networks.join(', ')})`
   );
-  return ['Pins that follow `latest` move to new upstream releases:', '', ...lines].join('\n');
+  return lines.join('\n');
 }
 
-export async function run(opts: { changeset?: string }): Promise<void> {
+export async function run(opts: { changeset?: string; moves?: string }): Promise<void> {
   const token = githubToken();
   const dir = path.join(repoRoot(), 'networks');
   const latest = new Map<string, Release>();
@@ -109,4 +118,5 @@ export async function run(opts: { changeset?: string }): Promise<void> {
   if (opts.changeset) {
     fs.writeFileSync(opts.changeset, `---\n"@parity/ppn": patch\n---\n\n${changesetSummary(changes)}\n`);
   }
+  if (opts.moves) fs.writeFileSync(opts.moves, `${moveList(changes)}\n`);
 }

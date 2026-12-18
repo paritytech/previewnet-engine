@@ -40,12 +40,13 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md"
-          if [ -f "$RUNNER_TEMP/changeset.md" ]; then
+          node bin/ppn.mjs update-pins --changeset "$RUNNER_TEMP/changeset.md" --moves "$RUNNER_TEMP/moves.md"
+          if [ -f "$RUNNER_TEMP/moves.md" ]; then
+            # Only the moved releases get new hashes; the others keep the ones already locked.
             node bin/ppn.mjs lock
             # The moves decide the branch, so an unrelated edit on main doesn't reopen a PR
             # a maintainer closed for the same moves.
-            echo "id=$(sha256sum "$RUNNER_TEMP/changeset.md" | cut -c1-12)" >> "$GITHUB_OUTPUT"
+            echo "id=$(sha256sum "$RUNNER_TEMP/moves.md" | cut -c1-12)" >> "$GITHUB_OUTPUT"
           fi
 
       # CI doesn't run on a PR opened with GITHUB_TOKEN. The App token is created only now,
@@ -85,7 +86,7 @@ jobs:
           {
             echo "Moves the pins marked \`\"updates\": \"latest\"\` to the upstream releases GitHub marks latest. The changeset in this PR is the release note; edit it, or its bump level, when the new releases change what users see."
             echo
-            tail -n +5 "$CHANGESET"
+            cat "$RUNNER_TEMP/moves.md"
           } > "$RUNNER_TEMP/body.md"
           url=$(gh pr create --base main --head "$BRANCH" --title 'Update upstream pins' --body-file "$RUNNER_TEMP/body.md")
           echo "Opened $url"

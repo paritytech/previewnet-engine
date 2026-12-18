@@ -7,7 +7,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadDescriptorOnly } from '@parity/ppn-network-config';
-import { changesetSummary, requiredAssets, setPinTag } from '../src/commands/update-pins.js';
+import { changesetSummary, moveList, requiredAssets, setPinTag } from '../src/commands/update-pins.js';
 
 // Hand-formatted the way descriptors are: JSON.stringify would reflow the inline array and the note.
 const DESCRIPTOR = `{
@@ -45,14 +45,24 @@ describe('requiredAssets', () => {
   });
 });
 
-describe('changesetSummary', () => {
+describe('moves', () => {
+  const move = { key: 'polkadot-sdk', repo: 'org/sdk', previous: 'w50', tag: 'w51' };
+  const changes = [
+    { network: 'devnet', ...move },
+    { network: 'previewnet', ...move },
+    { network: 'previewnet', key: 'individuality', repo: 'org/ind', previous: 'v1', tag: 'v2' },
+  ];
+
   it('lists one upstream move once, with every network it applies to', () => {
-    const move = { key: 'polkadot-sdk', repo: 'org/sdk', previous: 'w50', tag: 'w51' };
-    const summary = changesetSummary([
-      { network: 'devnet', ...move },
-      { network: 'previewnet', ...move },
-    ]);
-    assert.match(summary, /^- polkadot-sdk: \[`w51`\]\(https:\/\/github\.com\/org\/sdk\/releases\/tag\/w51\), was `w50` \(devnet, previewnet\)$/m);
-    assert.equal(summary.match(/^- /gm)?.length, 1);
+    assert.equal(
+      moveList(changes),
+      '- polkadot-sdk: [`w51`](https://github.com/org/sdk/releases/tag/w51), was `w50` (devnet, previewnet)\n' +
+        '- individuality: [`v2`](https://github.com/org/ind/releases/tag/v2), was `v1` (previewnet)'
+    );
+  });
+
+  // Two bot PRs between releases would otherwise put w50 -> w51 and w51 -> w52 in the notes.
+  it('leaves the tags out of the release note', () => {
+    assert.equal(changesetSummary(changes), 'Pins that follow `latest` move to newer upstream releases: individuality, polkadot-sdk');
   });
 });
