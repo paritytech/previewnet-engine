@@ -31,8 +31,10 @@ on:
 concurrency:
   # Named for this file, not `github.workflow` — which, in a reusable workflow, is the
   # *caller's* name, so a caller with the same expression would queue behind the run it is
-  # waiting for and neither would start. A PR's dry run replaces the previous one; releases
-  # share one group and are never cancelled, so two versions never publish at once.
+  # waiting for and neither would start. A PR's dry run replaces the previous one; publishing
+  # runs share one group, so two versions never publish at once. GitHub keeps one pending run
+  # per group and cancels it when another queues: a release cancelled that way shows as
+  # cancelled, and running Release from the Actions tab publishes it.
   group: release-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -174,7 +176,10 @@ jobs:
         run: |
           set -euo pipefail
           args=()
-          last=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
+          # The newest stable release below this one, whatever order the releases were created in.
+          last=$({ gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName'; echo "$TAG"; } \
+            | sort -V -u | grep -F -x -B 1 "$TAG" | head -n 1)
+          if [ "$last" = "$TAG" ]; then last=; fi
           if [ -n "$last" ]; then
             args=(--since "${last#v}")
             git fetch --quiet --depth=1 origin tag "$last"
@@ -277,22 +282,11 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USER }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      # Checked here rather than in prepare: re-running an older release's failed jobs reuses
-      # prepare's outputs, and must not move `:latest` back to that release.
-      - name: Is this the newest release?
-        id: newest
+      - name: Refuse an outdated release
         env:
-          TAG: ${{ needs.prepare.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          newest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
-          if [ -z "$newest" ] || [ "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
-            echo "latest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "latest=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: .github/scripts/require-newest-release.sh "${{ needs.prepare.outputs.tag }}"
 
       # Built either way — a Dockerfile that no longer builds is exactly what a dry run is
       # for. Only the push is conditional.
@@ -302,8 +296,8 @@ jobs:
           context: .
           push: ${{ needs.prepare.outputs.publish == 'true' && steps.creds.outputs.have == 'true' }}
           tags: |
+            docker.io/paritytech/previewnet-engine:latest
             docker.io/paritytech/previewnet-engine:${{ needs.prepare.outputs.tag }}
-            ${{ steps.newest.outputs.latest == 'true' && 'docker.io/paritytech/previewnet-engine:latest' || '' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -358,6 +352,12 @@ jobs:
       VERSION: ${{ needs.npm-check.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Refuse an outdated release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/require-newest-release.sh "v$VERSION"
 
       - uses: actions/setup-node@v7
         with:
@@ -444,6 +444,16 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Refuse an outdated release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: .github/scripts/require-newest-release.sh "${{ needs.prepare.outputs.tag }}"
+
       # The deployable build, which a deploy pins to, the release notes and the lock.
       - name: Download the deployable build
         uses: actions/download-artifact@v8
@@ -453,22 +463,6 @@ jobs:
 
       - name: List release artifacts
         run: ls -la release/
-
-      # Same check as build-docker's, for GitHub's `latest`.
-      - name: Is this the newest release?
-        id: newest
-        env:
-          TAG: ${{ needs.prepare.outputs.tag }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          newest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty')
-          if [ -z "$newest" ] || [ "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
-            echo "latest=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "latest=false" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Create Release
         uses: softprops/action-gh-release@v3
@@ -480,4 +474,3 @@ jobs:
             release/ppn-dist-*.tar.gz
             release/release.lock.json
           draft: false
-          make_latest: ${{ steps.newest.outputs.latest }}
