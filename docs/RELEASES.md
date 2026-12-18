@@ -18,7 +18,7 @@ While the version is 0.x, a change to the deploy contract is a minor bump: the d
 
 The notes list the CHANGELOG entries of every version since the previous release, so a version that never got a release of its own still reaches them.
 
-When a release fails after its PR merged, or shows as cancelled because another run queued behind the running one, fix the cause and run `Release` from the Actions tab on `main`. It releases the version in `packages/cli/package.json` once CI passed on that commit, and skips the npm publish when npm already has the version. It refuses while `main` has pending changesets, since `main` is then more than that version: the next Version Packages PR releases it instead.
+When a release fails after its PR merged, or shows as cancelled because another run queued behind the running one, fix the cause and run `Release` from the Actions tab on `main`. It releases the version in `packages/cli/package.json` once CI passed on that commit, and skips the npm publish when npm already has the version. It stops while `main` has pending changesets that bump a package, since `main` is then more than that version: the next Version Packages PR releases it instead.
 
 ## The release lock
 
