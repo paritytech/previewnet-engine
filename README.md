@@ -62,10 +62,10 @@ what you can do with it afterwards:
 | `devnet` | the Polkadot Products Devnet on public Paseo, system-chain para ids | yes | a bite of the live network |
 | `kusama` | Kusama relay and Asset Hub | no | a bite, with the runtime under test authorized at import |
 | `polkadot` | Polkadot relay, Asset Hub, People and Bulletin | no | a bite, with the runtime under test authorized at import |
-| `westend` | Westend relay, Asset Hub and People | relay and Asset Hub; People doesn't | a bite of the live network, with People's runtime under test authorized at import |
+| `westend` | Westend relay, Asset Hub and People | relay and Asset Hub; People doesn't | a bundle published nightly, or a bite with People's runtime under test authorized at import |
 
-**Forking a testnet with sudo.** Previewnet's and paseo-next-v2's bundles are bitten for you
-every night, so a start is a download; devnet and westend are bitten on the fly. Once the fork
+**Forking a testnet with sudo.** Previewnet's, paseo-next-v2's and westend's bundles are bitten for you
+every night, so a start is a download; devnet is bitten on the fly. Once the fork
 runs, sudo is `//Alice`, and anything that needs root works as it does on genesis: runtime
 upgrades, HRMP, core assignment, the People grants (off on westend). Westend's People doesn't have a Sudo pallet, so a
 People runtime under test is authorized at bite: `make bite NETWORK=westend UPGRADES="people=<wasm>"`.

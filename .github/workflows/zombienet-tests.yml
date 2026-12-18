@@ -652,6 +652,9 @@ jobs:
           - network: paseo-next-v2
             bundle: fork-bundle-paseo-next-v2
             data: data-fork-paseo-next-v2
+          - network: westend
+            bundle: fork-bundle-westend
+            data: data-fork-westend
     name: fork-e2e (${{ matrix.network }})
     env:
       NETWORK: ${{ matrix.network }}

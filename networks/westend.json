@@ -1,11 +1,11 @@
 {
   "name": "westend",
   "displayName": "Westend",
-  "description": "Fork-only, bitten on the fly. Relay, Asset Hub and People: the system chains polkadot-sdk's Westend runtimes are released for, without the Individuality pallets. The relay and Asset Hub have sudo; People does not, so a People runtime under test is authorized at bite time (`--upgrade people=<wasm>`).",
+  "description": "Fork-only, bitten nightly by CI. Relay, Asset Hub and People: the system chains polkadot-sdk's Westend runtimes are released for, without the Individuality pallets. The relay and Asset Hub have sudo; People does not, so a People runtime under test needs a fresh bite that authorizes it (`--upgrade people=<wasm>`).",
   "genesis": false,
   "sudo": true,
   "bite": {
-    "prebaked": false,
+    "prebaked": true,
     "source": "wss://westend-rpc.polkadot.io",
     "doppelganger": {
       "repo": "paritytech/doppelganger-wrapper",
