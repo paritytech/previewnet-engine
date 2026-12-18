@@ -78,6 +78,10 @@ jobs:
           fi
           echo "✓ local-dev.toml is up to date"
 
+      # A pin moved without `ppn lock` leaves the lock describing other releases.
+      - name: Check the release lock matches the pins
+        run: node bin/ppn.mjs lock --check
+
       # The genesis patcher's rules — profiles, dev-account stripping, storage-provider
       # protection, u128 precision — are unit-tested in @parity/ppn-network-config. This
       # used to be a dozen shell steps writing synthetic specs to /tmp and asserting with

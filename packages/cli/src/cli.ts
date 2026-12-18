@@ -604,9 +604,10 @@ export function buildProgram(): Command {
         'config/versions.env pin, with the sha256 of each asset. `ppn fetch` checks its\n' +
         'downloads against it. See docs/RELEASES.md.'
     )
-    .action(async () => {
+    .option('--check', 'fail when the committed lock does not match the pins, without network access')
+    .action(async (opts: { check?: boolean }) => {
       const { run } = await import('./commands/lock.js');
-      await run();
+      await run(opts);
     });
 
   program

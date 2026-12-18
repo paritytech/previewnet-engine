@@ -29,7 +29,8 @@ import {
   workspaceRoot,
 } from '@parity/ppn-network-config';
 import { blake2AsHex } from '@polkadot/util-crypto';
-import { githubToken, downloadUrl } from '../lib/github.js';
+import { githubToken, downloadUrl, fetchRelease } from '../lib/github.js';
+import { checkedDownload, readLock } from '../lib/lock.js';
 import { extractTarGz, extractZip, withTempDir } from '../lib/archive.js';
 import { forkBundleName, forkBundleAsset, forkBundleAssets } from '../lib/fork-bundle-name.js';
 import { resolveTopology, topologyFlags } from '../fork/topology.js';
@@ -295,12 +296,14 @@ export async function ensureDoppelganger(net: NetworkDef, binDir: string): Promi
   const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
   fs.mkdirSync(dir, { recursive: true });
   console.log(`Fetching doppelganger ${dg.tag} from ${dg.repo}`);
+  const token = githubToken();
+  const release = await fetchRelease(dg.repo, dg.tag, token);
+  const download = checkedDownload(readLock(REPO), token);
   for (const bin of binaries) {
-    const url = `https://github.com/${dg.repo}/releases/download/${dg.tag}/${bin}${suffix}`;
     const dest = path.join(dir, bin);
-    if (!(await downloadUrl(url, dest))) {
+    if (!(await download(release, `${bin}${suffix}`, dest))) {
       throw new Error(
-        `doppelganger asset ${bin}${suffix} not found at ${url}\n` +
+        `doppelganger asset ${bin}${suffix} is not in ${dg.repo} @ ${dg.tag}\n` +
           `       Check that networks/${net.name}.json's bite.doppelganger pin is a build ` +
           'that can execute this network\'s runtimes.'
       );

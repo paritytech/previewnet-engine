@@ -1,11 +1,11 @@
-// The release lock: every GitHub release `ppn fetch` takes assets from, at its exact tag, with
-// the sha256 GitHub reports for each asset. The release workflow writes it into config/, so the
-// dist tarball, the npm package and the Docker image carry the same file.
+// The release lock: every GitHub release the descriptors and config/versions.env pin, at its exact
+// tag, with the sha256 GitHub reports for each asset. It is committed, so CI fetches against the
+// same file the dist tarball, the npm package and the Docker image ship.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NetworkDef } from '@parity/ppn-network-config';
-import { fetchRelease } from './github.js';
+import { downloadAsset, fetchRelease, type Release } from './github.js';
 import { sha256 } from './provenance.js';
 
 export const LOCK_FILE = path.join('config', 'release.lock.json');
@@ -15,11 +15,14 @@ export interface LockedPin {
   tag: string;
 }
 
-export interface ReleaseLock {
-  /** Network name, then the key of the descriptor's `releases` table. */
+export interface LockedPins {
+  /** Network name, then the key of the descriptor's `releases` table, or `bite.doppelganger`. */
   networks: Record<string, Record<string, LockedPin>>;
   /** The GitHub releases config/versions.env pins, by name. */
   toolchain: Record<string, LockedPin>;
+}
+
+export interface ReleaseLock extends LockedPins {
   /** `repo@tag`, then asset name, then the asset's sha256. */
   assets: Record<string, Record<string, string>>;
 }
@@ -44,27 +47,49 @@ export function toolchainPins(versions: Record<string, string>): Record<string, 
   return pins;
 }
 
+/** The pins a lock records for these networks and this toolchain. Fails on a `latest` pin. */
+export function lockedPins(nets: NetworkDef[], versions: Record<string, string>): LockedPins {
+  const pins: LockedPins = { networks: {}, toolchain: toolchainPins(versions) };
+  const sources: [string, LockedPin][] = Object.entries(pins.toolchain).map(([name, pin]) => [
+    `config/versions.env ${name}`,
+    pin,
+  ]);
+  for (const net of nets) {
+    const releases: Record<string, LockedPin> = {};
+    for (const [key, { repo, tag }] of Object.entries(net.releases)) {
+      releases[key] = { repo, tag };
+      sources.push([`networks/${net.name}.json releases.${key}`, releases[key]]);
+    }
+    const doppelganger = net.bite.doppelganger;
+    if (doppelganger) {
+      releases['bite.doppelganger'] = { repo: doppelganger.repo, tag: doppelganger.tag };
+      sources.push([`networks/${net.name}.json bite.doppelganger`, releases['bite.doppelganger']]);
+    }
+    pins.networks[net.name] = releases;
+  }
+  const latest = sources.find(([, pin]) => pin.tag === 'latest');
+  if (latest) throw new Error(`${latest[0]} pins latest; a release needs an exact tag`);
+  return pins;
+}
+
+/** Every pin as `<network> <key>` or `toolchain <name>`. */
+export function flatPins(pins: LockedPins): Map<string, LockedPin> {
+  const flat = new Map<string, LockedPin>();
+  for (const [network, releases] of Object.entries(pins.networks)) {
+    for (const [key, pin] of Object.entries(releases)) flat.set(`${network} ${key}`, pin);
+  }
+  for (const [name, pin] of Object.entries(pins.toolchain)) flat.set(`toolchain ${name}`, pin);
+  return flat;
+}
+
 /** Fails on a `latest` pin, and on an asset GitHub reports no sha256 for. */
 export async function buildLock(
   nets: NetworkDef[],
   versions: Record<string, string>,
   token: string
 ): Promise<ReleaseLock> {
-  const lock: ReleaseLock = { networks: {}, toolchain: toolchainPins(versions), assets: {} };
-  const sources: [string, LockedPin][] = Object.entries(lock.toolchain).map(([name, pin]) => [
-    `config/versions.env ${name}`,
-    pin,
-  ]);
-  for (const net of nets) {
-    lock.networks[net.name] = {};
-    for (const [key, { repo, tag }] of Object.entries(net.releases)) {
-      lock.networks[net.name][key] = { repo, tag };
-      sources.push([`networks/${net.name}.json releases.${key}`, { repo, tag }]);
-    }
-  }
-
-  for (const [source, pin] of sources) {
-    if (pin.tag === 'latest') throw new Error(`${source} pins latest; a release needs an exact tag`);
+  const lock: ReleaseLock = { ...lockedPins(nets, versions), assets: {} };
+  for (const pin of flatPins(lock).values()) {
     const id = releaseId(pin);
     if (lock.assets[id]) continue;
     const release = await fetchRelease(pin.repo, pin.tag, token);
@@ -81,6 +106,23 @@ export async function buildLock(
   return lock;
 }
 
+/** How `lock` differs from `pins`, one line per pin; empty when the lock covers exactly them. */
+export function lockDrift(lock: ReleaseLock, pins: LockedPins): string[] {
+  const expected = flatPins(pins);
+  const locked = flatPins(lock);
+  const drift: string[] = [];
+  for (const key of new Set([...expected.keys(), ...locked.keys()])) {
+    const pin = expected.get(key);
+    const lockedPin = locked.get(key);
+    if (pin && lockedPin && releaseId(pin) === releaseId(lockedPin)) continue;
+    drift.push(`${key}: pinned ${pin ? releaseId(pin) : 'nowhere'}, locked ${lockedPin ? releaseId(lockedPin) : 'nowhere'}`);
+  }
+  for (const pin of expected.values()) {
+    if (!lock.assets[releaseId(pin)]) drift.push(`${releaseId(pin)}: no asset hashes in the lock`);
+  }
+  return drift;
+}
+
 export function readLock(root: string): ReleaseLock | null {
   const file = path.join(root, LOCK_FILE);
   return fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf-8')) as ReleaseLock) : null;
@@ -88,21 +130,47 @@ export function readLock(root: string): ReleaseLock | null {
 
 /**
  * Checks a downloaded asset against the lock. Returns false when the lock doesn't cover its
- * release, which is the case for a pin overridden after the release, and throws when the
- * release no longer serves the asset as it was locked.
+ * release, which is the case for a pin overridden after the lock was written, and throws when
+ * the release no longer serves the asset as it was locked.
  */
 export function verifyAsset(lock: ReleaseLock, pin: LockedPin, asset: string, file: string): boolean {
   const id = releaseId(pin);
   const assets = lock.assets[id];
   if (!assets) return false;
   const expected = assets[asset];
-  if (!expected) throw new Error(`${asset} was not in ${id} when this version was released`);
+  if (!expected) throw new Error(`${asset} was not in ${id} when ${LOCK_FILE} was written`);
   const actual = sha256(file);
   if (actual !== expected) {
     throw new Error(
       `${asset} from ${id} has sha256 ${actual}, but ${LOCK_FILE} has ${expected}: ` +
-        'the upstream release changed after this version was released'
+        'the upstream release changed after the lock was written. When the new bytes are ' +
+        'expected, run `ppn lock` in a checkout and release again.'
     );
   }
   return true;
+}
+
+export type Download = (release: Release, asset: string, dest: string) => Promise<boolean>;
+
+/**
+ * Downloads release assets to `dest`, each checked against `lock` when there is one. A download
+ * that fails the check throws and leaves whatever was at `dest` in place.
+ */
+export function checkedDownload(lock: ReleaseLock | null, token: string): Download {
+  const unlocked = new Set<string>();
+  return async (release, asset, dest) => {
+    const partial = `${dest}.partial`;
+    if (!(await downloadAsset(release, asset, partial, token))) return false;
+    try {
+      if (lock && !verifyAsset(lock, release, asset, partial) && !unlocked.has(releaseId(release))) {
+        unlocked.add(releaseId(release));
+        console.log(`  ! ${releaseId(release)} is not in ${LOCK_FILE}, so its assets are not verified`);
+      }
+    } catch (err) {
+      fs.rmSync(partial, { force: true });
+      throw err;
+    }
+    fs.renameSync(partial, dest);
+    return true;
+  };
 }
