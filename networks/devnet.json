@@ -26,8 +26,7 @@
     "rpc": "wss://paseo-rpc.n.dwellir.com",
     "rpcAlternates": [
       "wss://paseo-v2.rpc.turboflakes.io",
-      "wss://rpc-paseo.stakeworld.io",
-      "wss://rpc.interweb-it.com/paseo"
+      "wss://rpc-paseo.stakeworld.io"
     ],
     "specSource": "https://raw.githubusercontent.com/paseo-network/paseo-chain-specs/main/paseo.raw.json",
     "validators": 6,
@@ -60,8 +59,7 @@
       "spec": "people",
       "rpc": "wss://people-paseo.rotko.net",
       "rpcAlternates": [
-        "wss://people-paseo.gatotech.network",
-        "wss://rpc.interweb-it.com/people-paseo"
+        "wss://people-paseo.gatotech.network"
       ],
       "specSource": "https://raw.githubusercontent.com/paseo-network/paseo-chain-specs/main/paseo-people.raw.json",
       "binary": {
