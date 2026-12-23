@@ -167,6 +167,8 @@ describe('published packages', () => {
         assert.ok(p.files.includes(launcher), `${launcher} is not in the package`);
       }
       assert.ok(p.files.includes('config/ports.env'), 'config/ports.env is not in the package');
+      // Without it, an npm install's `ppn fetch` checks nothing it downloads.
+      assert.ok(p.files.includes('config/release.lock.json'), 'config/release.lock.json is not in the package');
       assert.ok(p.files.some((f) => f === 'dist/bin.js'), 'the bin entry point is missing');
     });
 

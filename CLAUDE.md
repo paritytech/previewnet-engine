@@ -125,6 +125,7 @@ networks/                     # Network descriptors (see networks/README.md)
 
 config/
 ├── ports.env                 # Port configuration for all services
+├── release.lock.json         # Every pinned upstream release with its assets' sha256 (`ppn lock`)
 └── versions.env              # Shared toolchain versions (zombienet, kubo, postgres, design families)
 
 docs/
@@ -135,6 +136,7 @@ docs/
 ├── FORK.md                   # Fork mode: spawn from production state
 ├── POLKADOT-FORK.md          # Runbook: fork Polkadot with the fellowship runtimes on a dedicated machine
 ├── PROFILES.md               # dev/prod profiles: funded accounts, sudo, signing keys
+├── RELEASES.md               # Changesets, how a release goes out, the release lock, pin updates
 ├── RUNTIME-UPGRADE.md        # Upgrade the runtime of a running chain
 ├── TRINITY-STACK.md          # The network's Trinity stack descriptor and light specs
 └── TURN.md                   # TURN/STUN relay (eturnal) behind DUB's turn-api
@@ -201,8 +203,13 @@ tests/
 zombienet-configs/
 └── local-dev.toml            # Checked-in reference copy (auto-updated by make generate-toml)
 
+.changeset/                   # Pending release notes, one file per change (see docs/RELEASES.md)
+
 .github/workflows/
-├── release.yml               # Stable semver release: dist tarball, changelog, Docker image
+├── release.yml               # Stable semver release on merge of the Version Packages PR
+├── version-packages.yml      # Keeps the Version Packages PR current with the pending changesets
+├── changeset.yml             # PR gate: a change to what ships needs a changeset
+├── update-pins.yml           # Daily PR moving `"updates": "latest"` pins to new upstream releases
 ├── nightly-bites.yml         # Nightly bite → the rolling `bites` pre-release (bundles only)
 ├── bite-network.yml          # Bite one network on demand (artifact, not a release)
 └── zombienet-tests.yml       # PR gates: lint, drift, npm smoke, integration, fork-e2e
@@ -262,12 +269,21 @@ cat /tmp/zombie-*/alice-paseo-validator.log    # View specific node logs
 
 ### Release (`.github/workflows/release.yml`)
 
-- Manual dispatch with a semver `version`, or called by `zombienet-tests.yml` as a PR dry run
-- Packs the deployable dist tarball, builds and pushes `paritytech/previewnet-engine`
+- Runs when the Version Packages PR merges, and releases the version it set, only if `main` holds the files CI passed on that PR. A run from the Actions tab releases `main`'s version again after a failure. Also called by `zombienet-tests.yml` as a PR dry run
+- Checks that the committed `config/release.lock.json` matches the pins (`ppn lock --check`), packs the deployable dist tarball, builds and pushes `paritytech/previewnet-engine`
 - Publishes `@parity/ppn-network-config` and `@parity/ppn` at the same version
-- Cuts a GitHub release with generated notes as the changelog; stable releases own `latest`
+- Cuts a GitHub release with the CHANGELOG entries and the changed upstream pins as notes (`ppn release-notes`), and the lock as an asset; stable releases own `latest`
 - All-or-nothing: the release is cut last and only if npm published, so a failed publish
   leaves no tag and the same version can be re-run
+
+### Changesets (`changeset.yml`, `version-packages.yml`)
+
+- A PR that changes what a release ships adds a changeset (`pnpm changeset`, or `pnpm changeset --empty`); the `Changeset` check fails it otherwise
+- Every push to `main` updates the Version Packages PR, which turns the pending changesets into the next version and CHANGELOG entries. See `docs/RELEASES.md`
+
+### Update pins (`.github/workflows/update-pins.yml`)
+
+- Daily: `ppn update-pins` moves each pin marked `"updates": "latest"` to the release its repository marks latest, skipping a release that lacks an asset, and opens a PR with a changeset
 
 ### Nightly bites (`.github/workflows/nightly-bites.yml`)
 

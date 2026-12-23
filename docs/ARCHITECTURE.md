@@ -121,7 +121,7 @@ the same way a checkout does.
 `@parity/ppn` is the CLI, `@parity/ppn-network-config` the library behind it.
 The `Release` workflow builds, proves the tarballs, packs and dispatches them
 to `paritytech/npm_publish_automation`, which publishes them through npm trusted
-publishing.
+publishing. It runs when the Version Packages PR merges; see `docs/RELEASES.md`.
 
 ```bash
 npx @parity/ppn start                # one-off

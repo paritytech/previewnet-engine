@@ -29,7 +29,9 @@ import {
   workspaceRoot,
 } from '@parity/ppn-network-config';
 import { blake2AsHex } from '@polkadot/util-crypto';
-import { githubToken, downloadUrl } from '../lib/github.js';
+import { githubToken, downloadUrl, fetchRelease } from '../lib/github.js';
+import { createDownloader, assetHashes, readLock } from '../lib/lock.js';
+import { sha256 } from '../lib/provenance.js';
 import { extractTarGz, extractZip, withTempDir } from '../lib/archive.js';
 import { forkBundleName, forkBundleAsset, forkBundleAssets } from '../lib/fork-bundle-name.js';
 import { resolveTopology, topologyFlags } from '../fork/topology.js';
@@ -285,22 +287,31 @@ export async function ensureDoppelganger(net: NetworkDef, binDir: string): Promi
 
   const dir = path.join(binDir, 'dg');
   const binaries = ['doppelganger', 'doppelganger-parachain', 'polkadot-execute-worker', 'polkadot-prepare-worker'];
-  if (binaries.every((b) => fs.existsSync(path.join(dir, b)))) {
+  // Asset naming follows doppelganger-wrapper's own release workflow, which differs from
+  // the polkadot-sdk convention.
+  const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
+  const lock = readLock(REPO);
+  // When the lock covers this pin, a file on disk counts only when it is the locked build.
+  const lockHashes = assetHashes(lock, dg);
+  const current = (bin: string) => {
+    const file = path.join(dir, bin);
+    return fs.existsSync(file) && (!lockHashes || sha256(file) === lockHashes[`${bin}${suffix}`]);
+  };
+  if (binaries.every(current)) {
     console.log(`✓ doppelganger ${dg.tag} present in ${dir}`);
     return dir;
   }
 
-  // Asset naming follows doppelganger-wrapper's own release workflow, which differs from
-  // the polkadot-sdk convention.
-  const suffix = process.platform === 'darwin' ? '-macos-arm64' : '';
   fs.mkdirSync(dir, { recursive: true });
   console.log(`Fetching doppelganger ${dg.tag} from ${dg.repo}`);
+  const token = githubToken();
+  const release = await fetchRelease(dg.repo, dg.tag, token);
+  const download = createDownloader(lock, token);
   for (const bin of binaries) {
-    const url = `https://github.com/${dg.repo}/releases/download/${dg.tag}/${bin}${suffix}`;
     const dest = path.join(dir, bin);
-    if (!(await downloadUrl(url, dest))) {
+    if (!(await download(release, `${bin}${suffix}`, dest))) {
       throw new Error(
-        `doppelganger asset ${bin}${suffix} not found at ${url}\n` +
+        `doppelganger asset ${bin}${suffix} is not in ${dg.repo} @ ${dg.tag}\n` +
           `       Check that networks/${net.name}.json's bite.doppelganger pin is a build ` +
           'that can execute this network\'s runtimes.'
       );

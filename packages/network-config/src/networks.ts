@@ -39,6 +39,8 @@ export const PARACHAIN_KEYS: Parachain[] = ['asset-hub', 'people', 'bulletin', '
 export interface ReleasePin {
   repo: string;
   tag: string;
+  /** `latest`: `ppn update-pins` moves `tag` to the release GitHub marks latest. */
+  updates?: 'latest';
 }
 
 /** A binary a chain or service runs, and the release it comes from. */
@@ -346,6 +348,7 @@ export function loadDescriptor(name: string): NetworkDef {
   ) as Record<string, ReleasePin>;
   for (const [rel, pin] of Object.entries(releases)) {
     if (!pin?.repo || !pin?.tag) bad(`releases.${rel} needs repo and tag`);
+    if (pin.updates !== undefined && pin.updates !== 'latest') bad(`releases.${rel}.updates can only be "latest"`);
   }
 
   // Every chain names its binary, and every reference resolves inside this file. One

@@ -1,0 +1,57 @@
+name: Version Packages PR
+
+# Opens the PR that turns the pending changesets into the next version and its CHANGELOG
+# entries, and updates it on every push. Merging it releases that version (release.yml). See
+# docs/RELEASES.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version-packages
+  cancel-in-progress: true
+
+jobs:
+  version-packages:
+    runs-on: ubuntu-latest
+    # The App credentials are secrets of this environment, which only main can use.
+    environment: main
+    steps:
+      # CI doesn't run on a PR opened with GITHUB_TOKEN, and release.yml releases only a
+      # Version Packages PR whose CI passed. `workflows` lets the push move the PR branch onto
+      # a main whose workflow files changed.
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      # Full history: each CHANGELOG entry carries the hash of the commit that added its changeset.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: package.json
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: changesets/action@v2
+        with:
+          version-script: pnpm changeset version
+          commit-message: Release the pending changesets
+          pr-title: Release the pending changesets
+          github-token: ${{ steps.app-token.outputs.token }}

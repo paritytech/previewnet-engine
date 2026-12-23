@@ -1,6 +1,5 @@
 {
   "name": "ppn",
-  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Product Preview Network engine \u2014 see docs/ARCHITECTURE.md",
@@ -10,6 +9,7 @@
     "lint:boundaries": "depcruise packages --config .dependency-cruiser.json"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@types/node": "^24.0.0",
     "dependency-cruiser": "^16.9.0",
     "tsx": "^4.19.2",

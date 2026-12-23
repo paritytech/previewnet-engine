@@ -82,6 +82,8 @@ jobs:
         run: make build-spawner
 
       - name: Fetch doppelganger binaries
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node bin/ppn.mjs fork fetch-doppelganger "$GITHUB_WORKSPACE/bin"
 
 
@@ -102,6 +104,7 @@ jobs:
       - name: Bite
         id: bite
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           BUNDLE: fork-bundle-${{ matrix.network }}
           ATTEMPTS: "3"
           PER_ATTEMPT_MINUTES: "20"
