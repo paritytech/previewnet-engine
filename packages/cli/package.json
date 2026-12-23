@@ -27,13 +27,13 @@
     "@polkadot/util-crypto": "^13.5.9",
     "@parity/ppn-network-config": "workspace:*",
     "@parity/trinity-stack": "^0.4.1",
-    "commander": "^15.0.0",
+    "commander": "^15.1.0",
     "polkadot-api": "^3.3.2",
     "toml": "^5.0.1"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "tsx": "^4.19",
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23",
     "typescript": "^5.7"
   },
   "license": "Apache-2.0",
