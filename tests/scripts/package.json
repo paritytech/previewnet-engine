@@ -27,6 +27,7 @@
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   },
+  "//": "papi's code generation runs tsc-prog, which reads ts.sys from the typescript package, and TypeScript 7 doesn't export it",
   "overrides": {
     "tsc-prog": {
       "typescript": "^6.0.3"
