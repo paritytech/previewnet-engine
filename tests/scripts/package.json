@@ -25,6 +25,11 @@
     "@types/node": "^24.19.5",
     "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
-    "typescript": "^5.3.0"
+    "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "tsc-prog": {
+      "typescript": "^6.0.3"
+    }
   }
 }
