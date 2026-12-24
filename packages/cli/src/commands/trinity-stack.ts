@@ -2,9 +2,9 @@
 //
 // One zombienet custom_process. Once the chains answer, it writes into the data directory a
 // light-client spec per chain and the descriptor that names them, then rewrites both every
-// PPN_STACK_REFRESH_SECONDS so the relay's checkpoint stays recent. The descriptor is a file,
-// not an API: a signature and a content hash cover exact bytes, and nginx, CI and the
-// dashboard can all serve the same file. See docs/TRINITY-STACK.md.
+// PPN_STACK_REFRESH_SECONDS. The descriptor is a file, not an API: a signature and a content
+// hash cover exact bytes, and nginx, CI and the dashboard can all serve the same file. See
+// docs/TRINITY-STACK.md.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -22,6 +22,7 @@ import {
   type StackFacts,
 } from '@parity/ppn-network-config';
 import { encodeLink, lightSpecGenesis, publicKey, publish, read, type Fetch, type Pointer } from '@parity/trinity-stack';
+import { compactFromU8aLim, hexToU8a } from '@polkadot/util';
 import type { ServiceContext } from './service-context.js';
 import { rpc } from '../fork/rpc.js';
 import { chainSpecNames } from '../lib/chain-specs.js';
@@ -41,6 +42,28 @@ function writeIfChanged(file: string, bytes: Uint8Array): void {
   if (fs.existsSync(file) && Buffer.from(bytes).equals(fs.readFileSync(file))) return;
   fs.writeFileSync(`${file}.tmp`, bytes);
   fs.renameSync(`${file}.tmp`, file);
+}
+
+/**
+ * The relay checkpoint in a light spec this service wrote, with the number of its finalized
+ * block and its GRANDPA set id, or undefined when the file doesn't contain one.
+ */
+function readCheckpoint(file: string): { checkpoint: unknown; block: number; setId: bigint } | undefined {
+  try {
+    const spec = JSON.parse(fs.readFileSync(file, 'utf-8')) as {
+      lightSyncState?: { finalizedBlockHeader: string; grandpaAuthoritySet: string };
+    };
+    if (!spec.lightSyncState) return undefined;
+    // SCALE: a header is the 32-byte parent hash, then the block number as a compact integer;
+    // an authority set is the authorities, each a 32-byte key and a u64 weight, then the set id.
+    const block = compactFromU8aLim(hexToU8a(spec.lightSyncState.finalizedBlockHeader).subarray(32))[1];
+    const authoritySet = hexToU8a(spec.lightSyncState.grandpaAuthoritySet);
+    const [lengthBytes, authorities] = compactFromU8aLim(authoritySet);
+    const setId = Buffer.from(authoritySet).readBigUInt64LE(lengthBytes + authorities * 40);
+    return { checkpoint: spec.lightSyncState, block, setId };
+  } catch {
+    return undefined;
+  }
 }
 
 function readState(file: string): StackStateFile | null {
@@ -78,6 +101,40 @@ export interface Settings {
   fetch: Fetch;
 }
 
+/**
+ * The checkpoint for the relay's light spec, or undefined while the relay doesn't have one that
+ * light clients accept.
+ */
+async function loadRelayCheckpoint(s: Settings, url: string, lightFile: string): Promise<unknown> {
+  // smoldot accepts a checkpoint from the relay's third BABE epoch on, and block 2 × epoch
+  // length + 1 is in that epoch or later, since each block takes a later slot than its parent.
+  const babe = Buffer.from(hexToU8a(await s.call<string>(url, 'state_call', ['BabeApi_configuration', '0x'])));
+  const firstUsableBlock = 2 * Number(babe.readBigUInt64LE(8)) + 1;
+  // A light client warp-syncs with one proof per GRANDPA set change since the checkpoint, so the
+  // one on disk is reused while the set is the same. A refresh or a restart then republishes the
+  // same descriptor instead of a new one for every reader's copy.
+  const diskCheckpoint = readCheckpoint(lightFile);
+  if (diskCheckpoint && diskCheckpoint.block >= firstUsableBlock) {
+    const { setId } = await s.call<{ setId: number }>(url, 'grandpa_roundState');
+    if (BigInt(setId) === diskCheckpoint.setId) return diskCheckpoint.checkpoint;
+  }
+
+  // The finalized block comes first, because sync_state_genSyncSpec returns the whole raw spec:
+  // 19 MB on previewnet.
+  const finalHead = await s.call<string>(url, 'chain_getFinalizedHead');
+  const finalBlock = parseInt((await s.call<{ number: string }>(url, 'chain_getHeader', [finalHead])).number, 16);
+  if (finalBlock < firstUsableBlock) {
+    console.warn(`trinity-stack: the relay finalized block ${finalBlock}, light clients accept a checkpoint from block ${firstUsableBlock}`);
+    return undefined;
+  }
+  try {
+    return (await s.call<{ lightSyncState?: unknown }>(url, 'sync_state_genSyncSpec', [true])).lightSyncState;
+  } catch (err) {
+    console.warn(`trinity-stack: no relay checkpoint yet (${(err as Error).message})`);
+    return undefined;
+  }
+}
+
 /** One chain's genesis, its light spec written to disk, and its specs' hashes. */
 async function chainFacts(
   s: Settings,
@@ -106,20 +163,17 @@ async function chainFacts(
 
   const header = await s.call<{ stateRoot: string }>(url, 'chain_getHeader', [genesisHash]);
   const peerId = await s.call<string>(url, 'system_localPeerId');
+  const lightFile = path.join(s.dataDir, lightSpecFile(specName));
   let checkpoint: unknown;
   if (key === 'relay') {
-    try {
-      checkpoint = (await s.call<{ lightSyncState?: unknown }>(url, 'sync_state_genSyncSpec', [true])).lightSyncState;
-    } catch (err) {
-      console.warn(`trinity-stack: no relay checkpoint yet (${(err as Error).message})`);
-      return facts;
-    }
+    checkpoint = await loadRelayCheckpoint(s, url, lightFile);
+    if (checkpoint === undefined) return facts;
   }
   const bootnodes = lightClientBootnodes(s.baseUrl, s.bootnodeHost, key, peerId);
   const lightBytes = new TextEncoder().encode(JSON.stringify(lightSpec(full, header.stateRoot, bootnodes, checkpoint)));
   const implied = lightSpecGenesis(lightBytes);
   if (implied !== genesisHash) throw new Error(`${specName}: light spec implies genesis ${implied}, chain has ${genesisHash}`);
-  writeIfChanged(path.join(s.dataDir, lightSpecFile(specName)), lightBytes);
+  writeIfChanged(lightFile, lightBytes);
   facts.lightSpec = { url: `${s.baseUrl}/chainspecs/${lightSpecFile(specName)}`, sha256: sha256(lightBytes) };
   return facts;
 }
@@ -173,8 +227,8 @@ async function forkDotns(
 
 /**
  * Writes the light specs and the descriptor once. Returns what the dashboard shows, and whether
- * the descriptor is complete: a relay has no checkpoint until it finalizes a block, and eth-rpc
- * is left out until it answers.
+ * the descriptor is complete: the relay's light spec is left out until the relay finalizes a
+ * block in its third BABE epoch, and eth-rpc until it answers.
  */
 export async function writeStack(
   ctx: Pick<ServiceContext, 'net'>,
