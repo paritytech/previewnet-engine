@@ -20,11 +20,9 @@ It is a file rather than an API: a signature and a content hash cover exact byte
 CI and the dashboard can all serve the same file. The dashboard serves all three and shows the
 link and its QR code on the overview.
 
-The service rewrites the files every `PPN_STACK_REFRESH_SECONDS` (6 hours by default), and at
-least twice per `PPN_STACK_VALID_FOR`, so the relay's checkpoint stays recent and no reader
-holds a copy past its `validUntil`. `sequence` rises only when the content changes. Until the
-relay has finalized a block and eth-rpc answers, it publishes without the relay's light spec and
-without eth-rpc, and tries again every 30 seconds.
+The service rewrites the files every `PPN_STACK_REFRESH_SECONDS` (6 hours by default), and at least twice per `PPN_STACK_VALID_FOR`, so no reader holds a copy past its `validUntil`. `sequence` rises only when the content changes. The relay's checkpoint is replaced only when the relay's GRANDPA authority set changes, so on the deployable profile, whose relay stays on one set while its validators stay the same, a refresh or a restart that keeps the chains publishes the same descriptor, and a project's build copies change only when the stack does. The local profile's relay changes its set every session, so there each refresh still publishes a new descriptor. `PPN_STACK_VALID_FOR` moves `validUntil` on every write, so with it set each refresh also publishes a new one.
+
+The descriptor leaves out the relay's light spec until the relay has finalized a block in its third BABE epoch, because smoldot rejects an earlier checkpoint. That is about two hours after genesis on the deployable profile, whose epochs last an hour, and two minutes on the local one. It leaves out eth-rpc until eth-rpc answers. In both cases the service tries again every 30 seconds.
 
 An `EPHEMERAL=1` run writes nothing: its chains live in a temp directory, so the data directory
 holds an earlier run's files.
@@ -74,9 +72,7 @@ so every fork of it names a signed source.
 
 ## Light specs
 
-A light spec is the raw spec with its genesis storage replaced by the genesis state root, and
-the relay's also carries a sync checkpoint from `sync_state_genSyncSpec`. Its bootnodes are
-the network's own nodes:
+A light spec is the raw spec with its genesis storage replaced by the genesis state root, and the relay's also carries a sync checkpoint from `sync_state_genSyncSpec`. A light client warp-syncs from the checkpoint with one proof per GRANDPA authority set change since it was taken, so a checkpoint from the relay's current set is as good as a new one. Its bootnodes are the network's own nodes:
 
 - the node's P2P WS port on `BOOTNODE_HOSTNAME`, which native smoldot dials;
 - behind `https`, also nginx's TLS port for that chain (`*_P2P_WSS_PORT`), because a browser on

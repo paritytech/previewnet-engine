@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadDescriptorOnly, P2P_PORTS, PORTS, RELAY_BASE_PORT } from '@parity/ppn-network-config';
 import { checkSpec, lightSpecGenesis, open } from '@parity/trinity-stack';
+import { compactToU8a, u8aConcat, u8aToHex } from '@polkadot/util';
 import { parseContracts, trinityStack, writeStack, type Settings } from '../src/commands/trinity-stack.js';
 import type { ServiceContext } from '../src/commands/service-context.js';
 
@@ -30,20 +31,38 @@ const later = (seconds: number) => () => new Date(T0.getTime() + seconds * 1000)
 const stateRoot = (port: number) => `0x${port.toString(16).padStart(64, '0')}`;
 const genesisOf = (port: number) =>
   lightSpecGenesis(new TextEncoder().encode(JSON.stringify({ genesis: { stateRootHash: stateRoot(port) } })));
+/**
+ * A relay checkpoint at a block and GRANDPA set. In SCALE a header is the parent hash, then the
+ * compact block number, and an authority set is the authorities (one here), then the set id.
+ */
+const checkpointAt = (block: number, setId = 0) => {
+  const id = Buffer.alloc(8);
+  id.writeBigUInt64LE(BigInt(setId));
+  return {
+    finalizedBlockHeader: u8aToHex(u8aConcat(new Uint8Array(32), compactToU8a(block))),
+    grandpaAuthoritySet: u8aToHex(u8aConcat(compactToU8a(1), new Uint8Array(40), id)),
+  };
+};
+/** BabeApi_configuration starting with a slot duration of 6000 ms and an epoch length of 10 slots, each a little-endian u64. */
+const BABE_CONFIGURATION = '0x' + '7017000000000000' + '0a00000000000000';
 
-/** A node per chain port, answering what the writer asks. */
-const fakeNodes: Settings['call'] = async <T,>(url: string, method: string, params: unknown[] = []) => {
+/** A node per chain port, answering what the writer asks, with the relay finalized at a block in a GRANDPA set. */
+const nodesAt = (relayBlock: number, setId = 0): Settings['call'] => async <T,>(url: string, method: string, params: unknown[] = []) => {
   const port = Number(new URL(url).port);
   const answers: Record<string, unknown> = {
     chain_getBlockHash: params[0] === 0 ? genesisOf(port) : `0x${'ab'.repeat(32)}`,
-    chain_getHeader: { stateRoot: stateRoot(port) },
+    chain_getFinalizedHead: `0x${'cd'.repeat(32)}`,
+    chain_getHeader: { number: `0x${relayBlock.toString(16)}`, stateRoot: stateRoot(port) },
     system_localPeerId: `12D3KooW${port}`,
-    sync_state_genSyncSpec: { lightSyncState: { finalizedBlockHeader: '0x00' } },
+    state_call: BABE_CONFIGURATION,
+    grandpa_roundState: { setId },
+    sync_state_genSyncSpec: { lightSyncState: checkpointAt(relayBlock, setId) },
     eth_chainId: '0x190f1b41',
   };
   if (!(method in answers)) throw new Error(`unexpected ${method}`);
   return answers[method] as T;
 };
+const fakeNodes = nodesAt(100);
 /** The same nodes, with one method failing. */
 const failing = (failed: string): Settings['call'] => async (url, method, params) => {
   if (method === failed) throw new Error(`${failed} unavailable`);
@@ -101,7 +120,7 @@ describe('writeStack — what it writes', () => {
     await writeStack({ net }, settings());
     const relay = readJson('paseo-local.smol.json');
     assert.deepEqual(relay.bootNodes, [`/ip4/127.0.0.1/tcp/${P2P_PORTS.relay}/ws/p2p/12D3KooW${RELAY_BASE_PORT}`]);
-    assert.deepEqual(relay.lightSyncState, { finalizedBlockHeader: '0x00' });
+    assert.deepEqual(relay.lightSyncState, checkpointAt(100));
     assert.deepEqual(relay.genesis, { stateRootHash: stateRoot(RELAY_BASE_PORT) });
   });
 
@@ -259,6 +278,27 @@ describe('writeStack — generation and sequence', () => {
     assert.deepEqual(read('trinity-stack.json'), bytes);
   });
 
+  it('republishes the same descriptor after a refresh or a restart, though the relay finalized blocks since', async () => {
+    await writeStack({ net }, settings());
+    const bytes = read('trinity-stack.json');
+    await writeStack({ net }, settings({ call: nodesAt(200), now: later(6 * 3600) }));
+    assert.deepEqual(read('trinity-stack.json'), bytes);
+  });
+
+  it("takes a new relay checkpoint once the relay's GRANDPA set changed", async () => {
+    await writeStack({ net }, settings());
+    await writeStack({ net }, settings({ call: nodesAt(200, 1), now: later(6 * 3600) }));
+    assert.deepEqual(readJson('paseo-local.smol.json').lightSyncState, checkpointAt(200, 1));
+  });
+
+  it('replaces a stored relay checkpoint that light clients reject', async () => {
+    await writeStack({ net }, settings());
+    const file = path.join(dataDir, 'paseo-local.smol.json');
+    fs.writeFileSync(file, JSON.stringify({ ...readJson('paseo-local.smol.json'), lightSyncState: checkpointAt(20) }));
+    await writeStack({ net }, settings({ call: nodesAt(200), now: later(30) }));
+    assert.deepEqual(readJson('paseo-local.smol.json').lightSyncState, checkpointAt(200));
+  });
+
   it('raises the sequence when the content changes', async () => {
     const first = await writeStack({ net }, settings());
     const second = await writeStack({ net }, settings({ now: later(1000), faucet: 'https://faucet.example' }));
@@ -287,6 +327,14 @@ describe('writeStack — what it refuses or defers', () => {
     const relay = open(read('trinity-stack.json'), written.pointer).descriptor.chains[0];
     assert.equal(relay.lightSpec, undefined);
     assert.ok(relay.fullSpec);
+  });
+
+  it("publishes the relay light spec once the relay finalized a block in its third epoch, which light clients require", async () => {
+    const early = await writeStack({ net }, settings({ call: nodesAt(20) }));
+    assert.equal(early.complete, false);
+    const usable = await writeStack({ net }, settings({ call: nodesAt(21), now: later(30) }));
+    assert.equal(usable.complete, true);
+    assert.deepEqual(readJson('paseo-local.smol.json').lightSyncState, checkpointAt(21));
   });
 
   it('publishes without eth-rpc until it answers', async () => {
