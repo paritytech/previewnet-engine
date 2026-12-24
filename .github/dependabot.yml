@@ -12,10 +12,10 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - version-update:semver-major
-    # Groups take a dependency in the order listed, with every update type, so packages that
-    # require each other's versions move together. A major that needs code changes blocks its
-    # group until the fix is pushed to the group PR, or until this comment on it drops the major:
-    # @dependabot ignore <name> major version
+    # Groups take every update type, so packages that require each other's versions move
+    # together. A major that needs code changes blocks its group: push the fix to the group PR
+    # and merge it before the next weekly run replaces the PR, or comment
+    # `@dependabot ignore <name> major version`, which closes it and skips that major.
     groups:
       polkadot:
         applies-to: version-updates
