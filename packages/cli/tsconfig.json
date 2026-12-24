@@ -10,7 +10,8 @@
     "composite": true,
     "sourceMap": true,
     "rootDir": "./src",
-    "outDir": "./dist"
+    "outDir": "./dist",
+    "types": ["node"]
   },
   "include": ["src/**/*.ts"],
   "references": [{ "path": "../network-config" }]
