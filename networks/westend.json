@@ -16,7 +16,7 @@
   "releases": {
     "polkadot-sdk": {
       "repo": "paritytech/release-automation",
-      "tag": "polkadot-weekly2026w50-rc1",
+      "tag": "polkadot-weekly2026w52-rc1",
       "updates": "latest"
     }
   },
