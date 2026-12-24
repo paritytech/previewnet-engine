@@ -1,2 +1,6 @@
 packages:
   - packages/*
+
+# Dependabot runs pnpm with its default 3-day cooldown and can't update the lockfile while it
+# contains a younger version, so a local install refuses those versions too.
+minimumReleaseAge: 4320
