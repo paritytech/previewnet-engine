@@ -14,8 +14,8 @@ updates:
           - version-update:semver-major
     # Groups take a dependency in the order listed.
     groups:
-      # The polkadot-js packages require exactly matching versions of each other, so every
-      # update, major included, moves them together.
+      # The polkadot-js packages require matching versions of each other, so every update,
+      # major included, moves them together.
       polkadot-js:
         applies-to: version-updates
         patterns:
@@ -43,6 +43,9 @@ updates:
         applies-to: version-updates
         patterns:
           - "*"
+        # group-by creates a group per matched dependency, which would take polkadot-js majors.
+        exclude-patterns:
+          - "@polkadot/*"
         update-types:
           - major
         group-by: dependency-name
