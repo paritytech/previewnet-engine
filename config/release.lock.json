@@ -3,7 +3,7 @@
     "devnet": {
       "polkadot-sdk": {
         "repo": "paritytech/release-automation",
-        "tag": "polkadot-weekly2026w52-rc1"
+        "tag": "polkadot-weekly2026w53-rc1"
       },
       "bite.doppelganger": {
         "repo": "paritytech/doppelganger-wrapper",
@@ -13,7 +13,7 @@
     "kusama": {
       "polkadot-sdk": {
         "repo": "paritytech/release-automation",
-        "tag": "polkadot-weekly2026w52-rc1"
+        "tag": "polkadot-weekly2026w53-rc1"
       },
       "bite.doppelganger": {
         "repo": "paritytech/doppelganger-wrapper",
@@ -23,7 +23,7 @@
     "paseo-next-v2": {
       "polkadot-sdk": {
         "repo": "paritytech/release-automation",
-        "tag": "polkadot-weekly2026w52-rc1"
+        "tag": "polkadot-weekly2026w53-rc1"
       },
       "bite.doppelganger": {
         "repo": "paritytech/doppelganger-wrapper",
@@ -33,7 +33,7 @@
     "polkadot": {
       "polkadot-sdk": {
         "repo": "paritytech/release-automation",
-        "tag": "polkadot-weekly2026w52-rc1"
+        "tag": "polkadot-weekly2026w53-rc1"
       },
       "bite.doppelganger": {
         "repo": "paritytech/doppelganger-wrapper",
@@ -43,7 +43,7 @@
     "previewnet": {
       "polkadot-sdk": {
         "repo": "paritytech/release-automation",
-        "tag": "polkadot-weekly2026w52-rc1"
+        "tag": "polkadot-weekly2026w53-rc1"
       },
       "individuality": {
         "repo": "paritytech/individuality-community",
@@ -73,7 +73,7 @@
     "westend": {
       "polkadot-sdk": {
         "repo": "paritytech/release-automation",
-        "tag": "polkadot-weekly2026w52-rc1"
+        "tag": "polkadot-weekly2026w53-rc1"
       },
       "bite.doppelganger": {
         "repo": "paritytech/doppelganger-wrapper",
@@ -108,8 +108,8 @@
     }
   },
   "assets": {
-    "paritytech/release-automation@polkadot-weekly2026w52-rc1": {
-      "asset-hub-westend_runtime-v1026003.compact.compressed.wasm": "e1471dfe8ffddb32260cfa6b5ddee6114bd4a0802709e3d8913ce25324863c25",
+    "paritytech/release-automation@polkadot-weekly2026w53-rc1": {
+      "asset-hub-westend_runtime-v1026003.compact.compressed.wasm": "d41458e24d7234d915dfc6b7fb6f1ac433c0626edb2a8ba48214ba037ce07be5",
       "bridge-hub-westend_runtime-v1026002.compact.compressed.wasm": "73121ec8cc4f65e194980037f2fa9427a557a0c7a049a4193d0ad8363782b506",
       "bulletin-westend_runtime-v1000032.compact.compressed.wasm": "603cbb687c335cf634702c57033b36404327a15642326e8c15d6349387000f32",
       "chain-spec-builder": "4338e14b7483b02d7cef5912ac8d20a10dee9ac429a8af3f2cf827f44a9e5f34",
@@ -120,12 +120,12 @@
       "chain-spec-builder.sha256": "cc54605c3aca4cb72e56908964d2179ce64b9e34a3f04dcb851843e1fb485549",
       "collectives-westend_runtime-v1026002.compact.compressed.wasm": "40a6755fed86355079f72d28e71b0af52c5b771d6066d04e42994c3b4a99dd12",
       "coretime-westend_runtime-v1026002.compact.compressed.wasm": "37381fd28963ea00b88c3ad84b418ec294540951c43b3f79d8e4018d610fbffa",
-      "eth-rpc": "94bad54e3eb3d3a16768dbab6f687c231d9cecc4676c92e28727c2e0d06db353",
-      "eth-rpc-aarch64-apple-darwin": "508fdd4217b7b11a0032fd725f94f9a97b32498500b3c8bf68fd047c0d180c47",
-      "eth-rpc-aarch64-apple-darwin.sha256": "8bceaed0e74a02b48855010996ce3d335a1ce725917708e88801491ed87faba1",
-      "eth-rpc-aarch64-unknown-linux-gnu": "d044774fa58a42448a079aa649e2df229ef53a46f2fc0143e9e8c99cce237f26",
-      "eth-rpc-aarch64-unknown-linux-gnu.sha256": "897325068166d9f95b3b9ae1ef7e9f576073a728927d85d4a249d30056f31fc2",
-      "eth-rpc.sha256": "fff8440ae61e31d75d58b2c22495ad0c8ddcffe985afce775ed536c4a4afcbcb",
+      "eth-rpc": "1db3225ab941ca3d4cb726264f331a1b989d69d821db4faef7e6d0e0f5fbe9a9",
+      "eth-rpc-aarch64-apple-darwin": "b601100b517d7ffde6466dc9124a0ea127f80e2aba0eda0557e43e1df7f583c0",
+      "eth-rpc-aarch64-apple-darwin.sha256": "38587a1a17dd8ec487daedd4bfd991d470aab78ff7e490979096941439d1a83b",
+      "eth-rpc-aarch64-unknown-linux-gnu": "ed64e1269a0c25dd7a4bcfb06ffc95dde4f1f333d7f6b5027e5f180ea03bf478",
+      "eth-rpc-aarch64-unknown-linux-gnu.sha256": "71026aee931739aafb8d2283d4506d4ed2db543b52237dca26f499ad4b9dbbcf",
+      "eth-rpc.sha256": "8eb9b1c72b9c36172b97c78a6e4b29094417a6d09ca84ccd7dcb8a8e126e745b",
       "frame-omni-bencher": "f3d1c5ee9b3aef852b77bce4728fe7232514d56c1f7391a62105ef4cd355e806",
       "frame-omni-bencher-aarch64-apple-darwin": "9a157d25e97e98fe3c226819169633db0d407a2389ecca10ce0db7f2b157b57b",
       "frame-omni-bencher-aarch64-apple-darwin.sha256": "e1ba726e452c9a185c5b331729f1e8b404e220480f23a74c8c645d2cff6b711e",
@@ -134,49 +134,49 @@
       "frame-omni-bencher.sha256": "2f4665a73f57eb4a2ee3c3c50e842ad6bfe138fef632742717e08c2123ca926a",
       "glutton-westend_runtime-v1026002.compact.compressed.wasm": "7f5746912cffacf9aa054afd320c0376446f0b5a236abb97d70bcbda809385a4",
       "people-westend_runtime-v1026002.compact.compressed.wasm": "c39d43d42f2eb0675683dd3728e86f5c3a49ce93455573ac39efa0028ce4f54f",
-      "polkadot": "2482c62847c851f8e4a4bc78602ca897c0c84d7faeaf722a7672caaeb6c9e7f1",
-      "polkadot-aarch64-apple-darwin": "cf8fc7370bac71884bd0bb8648973ac919c9b2969682ee2c9ebf482f75b40647",
-      "polkadot-aarch64-apple-darwin.sha256": "caba0a35b9a48558ce077fbfa3c79676963177993101fb2ed3cb0909e6f4ca7d",
-      "polkadot-aarch64-unknown-linux-gnu": "bac2570d47daf4896f627cc11c446adf4bad54cf4b37156e133dd322cb46492e",
-      "polkadot-aarch64-unknown-linux-gnu.sha256": "9b1586f7c6cc5930dfd8b1a3ca94c75ebe237e4d6866039823b8ed4e0e6f62df",
-      "polkadot-execute-worker": "bf36f9599b9eea99b32db9bfec3cd0b99e936fae79277f7cd400830b17a49e66",
-      "polkadot-execute-worker-aarch64-apple-darwin": "4d320f698893cffb777a42d2b42c087f53614d6b573ef23b3bda03fc71b36b66",
-      "polkadot-execute-worker-aarch64-apple-darwin.sha256": "0972392770e59a7e77936cf5d6c6d85ee6c3608830dd29196815a425279fef5d",
-      "polkadot-execute-worker-aarch64-unknown-linux-gnu": "83ec58eea01f44e1fe50b20ef02a6a5445dbd698cf029d963ed28e84c82dfc0e",
-      "polkadot-execute-worker-aarch64-unknown-linux-gnu.sha256": "2dd4833aa03d2100889064b98522dd252d6ad139e76aabf2a27f6ec63b25db37",
-      "polkadot-execute-worker.sha256": "a53484eef247587150453457a4589cf99eedd582564babf0eef627ca1b73124c",
-      "polkadot-omni-node": "d4ad6f9eae32fa70b5cfa3a34707b7cc403ec9409d31304690d0afb0986cc537",
-      "polkadot-omni-node-aarch64-apple-darwin": "bf6363422a3f6d5869a7cafa3d2d7683c6a9d6b42b1f187f1610b1808a5b377f",
-      "polkadot-omni-node-aarch64-apple-darwin.sha256": "9c0687984150ea7cde53b6ce9486ba8392e86a6fda5ff1353fe5f68227dd86f6",
-      "polkadot-omni-node-aarch64-unknown-linux-gnu": "a1424a6fb7baed3225d2de981b84b8569aece12b19341d1d844ce8dccc1afd9f",
-      "polkadot-omni-node-aarch64-unknown-linux-gnu.sha256": "b662c2d3e7817061c7c602131852efdcb1d87ea6e241fe6f9ba17db4562d279b",
-      "polkadot-omni-node.sha256": "2598e307893271adfac75659476996f49898bb78de6ba7bdf87431f45bff7b93",
-      "polkadot-parachain": "f49f3869620bd66a216e382403293c0db8afdbd242975b4e96cdfdaa1aaa1ae6",
-      "polkadot-parachain-aarch64-apple-darwin": "2de1eb3d0d18bae7a6a452300eb7e510e74b99c83bf1ab13d9a7a35b0206e35c",
-      "polkadot-parachain-aarch64-apple-darwin.sha256": "bd20f76e12aedd89867267f334dcb96c75a184bba44f9749cdc9045264620338",
-      "polkadot-parachain-aarch64-unknown-linux-gnu": "668e288824a997302df0b7ab9aa153761c9767e3514a91c4e37a72884f7fdb18",
-      "polkadot-parachain-aarch64-unknown-linux-gnu.sha256": "f00cb8dc5b07a777180624b829e385c1ac99fce1b5a1124fd818095ff4832840",
-      "polkadot-parachain.sha256": "8e01deb7eafb00c1a4197f6b2863fec9587c3f7c4fafa0b8c96b37dba5fc55eb",
-      "polkadot-prepare-worker": "c76dff7f300a402a368218f5e48eafd151813a59e8f9c1f80141d249a221670c",
-      "polkadot-prepare-worker-aarch64-apple-darwin": "16dde8633d98d74b9da4f29c368f0407daf60750fbce159bb9c9b280fda44cd8",
-      "polkadot-prepare-worker-aarch64-apple-darwin.sha256": "535d1ecabe04320c7206298ad60ba4595ae1cff346caa69597ab2a81931330b7",
-      "polkadot-prepare-worker-aarch64-unknown-linux-gnu": "2a173692c190b5e657cb964ba773947bf83457cc28d7cb8ae6b588ae8dbd42f7",
-      "polkadot-prepare-worker-aarch64-unknown-linux-gnu.sha256": "8cd495db56b1c09dfab4ea63bf7d0d75a4db8c23f3d19e7c652a771f4274fd5e",
-      "polkadot-prepare-worker.sha256": "218b2e8838c51e3c7c55c683eb111abb576ae3c57cd79e54901132a143113eee",
-      "polkadot.sha256": "e8cf451d178c1295ba8ea2ba3518692457f4605ebcfd1c9c53fab014388cf040",
+      "polkadot": "6519695ad566f16b3a7df8990b6ba08b30277f2bdbb60ad8afa450c36d4f838b",
+      "polkadot-aarch64-apple-darwin": "e4f1c20aab6b32af0d5cd23ad8dd7fbbc4dafed90c1ee64a28dab5163cac3485",
+      "polkadot-aarch64-apple-darwin.sha256": "0175d871b326eac4778ae4d94a0a648b4eae526c4a16803e95562465dab76b7c",
+      "polkadot-aarch64-unknown-linux-gnu": "79adafabb649c8212b463609271ddcb5ffcd3e50b36b90c5f17ee30463c0308b",
+      "polkadot-aarch64-unknown-linux-gnu.sha256": "6cc3de3bb6c8bc65833bec538cfa16b13cc5a2efece16400451b9b8e18c23a7c",
+      "polkadot-execute-worker": "c5fde578b10b7b0973e4e44ea4e528fe1ad7b8ef4c855b0ae68b4b20777c346d",
+      "polkadot-execute-worker-aarch64-apple-darwin": "14cfbcd21aa599b1a3c7456c28ba6eeaa5be0a6834cd784ff540e262b19bc69a",
+      "polkadot-execute-worker-aarch64-apple-darwin.sha256": "edf469529d7253a4804d95c75b4b6a947bd11308fa2c1307e8167c0b19df452e",
+      "polkadot-execute-worker-aarch64-unknown-linux-gnu": "5780f776ce11d85663688a88677cab49ed5ac41721e06ee92b3be26065af5356",
+      "polkadot-execute-worker-aarch64-unknown-linux-gnu.sha256": "d02a01396d9e40a58eb0d6c455d547bc6201877d7cff9dab0e581852953ee5ef",
+      "polkadot-execute-worker.sha256": "3d9c8c65c867b72dfac7a365396a1de77be4f6242b921e560fa6e38f6ff3b8e8",
+      "polkadot-omni-node": "820e347acdd117711d50e2b58a928297edee6d91b1bef2b55d329633902ffd40",
+      "polkadot-omni-node-aarch64-apple-darwin": "9221f1d72f29dc52d3998a774ad3791774a611868208ac2bf2c84be246f2d9a9",
+      "polkadot-omni-node-aarch64-apple-darwin.sha256": "abcf80c212630f9482ce5d6da8d1e361763a2123017140f80f71c5bc6c23151d",
+      "polkadot-omni-node-aarch64-unknown-linux-gnu": "1638e5a17659e04210991df2c820b86bd2f6dd6ee4556a1e9ab2c724fdd873a2",
+      "polkadot-omni-node-aarch64-unknown-linux-gnu.sha256": "1f42d3baf0fdd9b70b2ce309add0882f3019d38af2ac86f5538799e356e1b43d",
+      "polkadot-omni-node.sha256": "3047dea39fcfe2e47824452dadf246eca17194b7da7f3f3aab5846da4a7ecf0c",
+      "polkadot-parachain": "c6e7697285c91d9c0d9af8c479b387b43ea49605f3e60f3055bb35760cac78ce",
+      "polkadot-parachain-aarch64-apple-darwin": "aecbab4fe3e4412254c8d63bb7ba29f235a45d7a6f87049e3cc3cab8eb390db4",
+      "polkadot-parachain-aarch64-apple-darwin.sha256": "9c22ae1217a684f5b3454e459fa341f34539bf30d8f5e5c0876cb86c4773b390",
+      "polkadot-parachain-aarch64-unknown-linux-gnu": "70e3fefe95f64a3f477536743e82aacbe3b2c6a1b8907669ece9beed439d743a",
+      "polkadot-parachain-aarch64-unknown-linux-gnu.sha256": "9b6a40a9b1584fd53b393d5d82cab1b0232ed1e4eaf73984fd8545ad96bfe1cc",
+      "polkadot-parachain.sha256": "bef4ec900f56cce042c4bde3bd23aed05824cf9f8d5a390c464dcf1007ac1f9d",
+      "polkadot-prepare-worker": "4379b9ffda183f6aad0751638e9a2a16e5d56c857c4ad0f7b8ba6e3e10483149",
+      "polkadot-prepare-worker-aarch64-apple-darwin": "7d73fa9c740e1d95fe0a9513866183052819d472f27f118d63ebd05c8106b2d3",
+      "polkadot-prepare-worker-aarch64-apple-darwin.sha256": "8d249e88653ce3f574dee15d1e4592c18a4ae294987691e6f958e860acfe501a",
+      "polkadot-prepare-worker-aarch64-unknown-linux-gnu": "5dff8085c9869b8aea7823840ed45e3afef03896d4d2ff74bedbfdc030227f32",
+      "polkadot-prepare-worker-aarch64-unknown-linux-gnu.sha256": "be89210ac73ba6900f5f63ccd42abf697b8ae9e075d6dc9ac7da2072b13888da",
+      "polkadot-prepare-worker.sha256": "eeba30858c054a792a9020d66dd58a7691f84b8078c5de99727bb3098b9c0e75",
+      "polkadot.sha256": "96992c9897dc71744f7e306995d15665d366e0457195df01931411a9ec1281e8",
       "subkey": "125e1529c2c6b4c87435178078b23b44e2848575447b3c070d4c8ffd0286941c",
       "subkey-aarch64-apple-darwin": "7a76226661649ccb5ce6c2be77313acbd80be1c34e022b5cd314907c24818bb6",
       "subkey-aarch64-apple-darwin.sha256": "68b83cda902c952330ceb83a02a4f30c3785593ff9980516f9acda7569da39a3",
       "subkey-aarch64-unknown-linux-gnu": "7e3df07fb6baf40dad8219fa967d76ac152e9cebedcc48ea2f37d47a3a1b2e19",
       "subkey-aarch64-unknown-linux-gnu.sha256": "93cc785b8f5a43d29a1c5c9bbc065a8f9b5b75b4f35f7658476d5de50096ef7d",
       "subkey.sha256": "79e2a82980882c7e617fa51d780cbbd75f25068bea1bb0d7d5c99f5601a171b8",
-      "substrate-node": "baf78066664e64f5363cff72a93ffe3c58b0d3e984bec6157f86dca97230c702",
-      "substrate-node-aarch64-apple-darwin": "3e2d7b477df8c782cf2c63dfc86d951ebc97108dd5d5dbb5ccda596596fe0f24",
-      "substrate-node-aarch64-apple-darwin.sha256": "34e0ce2739f9b9d7498cc6948d2ec6bfa13be4fd78b6d630e966fd678b6b3731",
-      "substrate-node-aarch64-unknown-linux-gnu": "6599139aa833ab9ea6b910a5227123738e1497eabf5478cebcd77ea1d2a08653",
-      "substrate-node-aarch64-unknown-linux-gnu.sha256": "5bbbb1793b839de06f4cc113a627cd26948aefd899825cfcb38ddb3c008859b6",
-      "substrate-node.sha256": "2839783a9cd2deb83ba7af80550ffc63967e36210b9649f5e03817cc77c9ab7f",
-      "westend_runtime-v1026002.compact.compressed.wasm": "9c0a71becd62a08fb8a1e22c200337d27f9630854b291997d549bfc28961fa03"
+      "substrate-node": "3a5f88c593f2bf0d3250c137b9debaf53af282fc20481e6c2b532a621b77664f",
+      "substrate-node-aarch64-apple-darwin": "2777e86e617eea3fb332c612ab0771e11f2c39f9378d3b7cb0dd07cef0d02ee0",
+      "substrate-node-aarch64-apple-darwin.sha256": "04e72b785b17abf8ed0ac616fe1f9fa093504dc706210c351765f960b80d644b",
+      "substrate-node-aarch64-unknown-linux-gnu": "20bfdc7c0f443947db2b086d22cb6498d061dc27f7fae85769f69e04759f5485",
+      "substrate-node-aarch64-unknown-linux-gnu.sha256": "34df29c9464c548c59f6ba6327ba551d31a58ea6f34ed0faccb7ab3b510ea3af",
+      "substrate-node.sha256": "70d184b2149c9fb66bddd6679faf7670be9847099f4ce30fd28e181c53f13a63",
+      "westend_runtime-v1026002.compact.compressed.wasm": "b66384f562a077464712a8be0353684be40a1fdb023e28481d577ac56ce3f0d5"
     },
     "paritytech/doppelganger-wrapper@v0.2.1": {
       "checksums.txt": "7731e7e07c821e359fb3729383e62c29839ade65d38016be7b75ecb53daa57cf",
