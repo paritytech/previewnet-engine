@@ -1,5 +1,12 @@
 # @parity/ppn
 
+## 0.21.1
+
+### Patch Changes
+
+- b981966: Pins that follow `latest` move to newer upstream releases: polkadot-sdk
+- @parity/ppn-network-config@0.21.1
+
 ## 0.21.0
 
 ### Minor Changes
